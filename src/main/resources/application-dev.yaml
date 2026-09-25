@@ -17,4 +17,4 @@ springdoc:
 application:
   security:
     jwt:
-      secret-key: REMOVED_SECRET
+      secret-key: ${JWT_SECRET}
