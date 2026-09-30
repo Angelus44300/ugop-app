@@ -23,9 +23,10 @@ public class RegistrationController {
     private final RegistrationService registrationService;
 
     @PostMapping
-    @Operation(summary = "Créer une inscription", description = "Permet à un parent ou responsable d'inscrire un enfant à une activité.")
+    @Operation(summary = "Créer une inscription annuelle ou à l'accueil de loisirs par un parent")
     public ResponseEntity<RegistrationResponse> create(@Valid @RequestBody RegistrationRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(registrationService.createRegistration(request, null));
+        // Retrait du second argument null inutile
+        return ResponseEntity.status(HttpStatus.CREATED).body(registrationService.createRegistration(request));
     }
 
     @GetMapping("/family/{familyId}")
