@@ -57,4 +57,10 @@ public class RegistrationController {
             @Valid @RequestBody RegistrationRequest request) {
         return ResponseEntity.ok(registrationService.updateRegistrationByParent(id, request));
     }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Consulter le statut d'une inscription par son ID", description = "Permet au parent ou au responsable de consulter le détail et le statut d'une inscription spécifique.")
+    public ResponseEntity<RegistrationResponse> getById(@PathVariable Long id) {
+        return ResponseEntity.ok(registrationService.getRegistrationById(id));
+    }
 }

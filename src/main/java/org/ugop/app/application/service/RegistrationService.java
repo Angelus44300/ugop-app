@@ -115,4 +115,11 @@ public class RegistrationService {
                 entity.getCreatedAt()
         );
     }
+
+    @Transactional(readOnly = true)
+    public RegistrationResponse getRegistrationById(Long id) {
+        RegistrationEntity registration = registrationRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Inscription non trouvée"));
+        return toResponse(registration);
+    }
 }
