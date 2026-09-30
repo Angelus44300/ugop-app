@@ -7,8 +7,10 @@ import java.time.Instant;
 
 @Entity
 @Table(name = "users")
-@Getter @Setter
-@NoArgsConstructor @AllArgsConstructor
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Builder
 public class UserEntity {
 
@@ -38,16 +40,23 @@ public class UserEntity {
     @Column(name = "last_password_reset_date", nullable = false)
     private Instant lastPasswordResetDate;
 
+    @Column(name = "activation_token")
+    private String activationToken;
+
+    @Column(name = "activation_token_expiry")
+    private Instant activationTokenExpiry;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
     @PrePersist
     protected void onCreate() {
         this.createdAt = Instant.now();
-        this.lastPasswordResetDate = Instant.now();
+        if (this.lastPasswordResetDate == null) {
+            this.lastPasswordResetDate = Instant.now();
+        }
         if (this.role == null) {
             this.role = Role.EXTERNAL_USER;
         }
-        this.enabled = true;
     }
 }

@@ -20,12 +20,6 @@ public class AuthController {
 
     private final AuthService authService;
 
-    @PostMapping("/register")
-    @Operation(summary = "Inscription autonome (Utilisateur externe / Parent)", description = "Permet aux utilisateurs externes de créer leur propre compte.")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(authService.registerExternal(request));
-    }
-
     @PostMapping("/login")
     @Operation(summary = "Connexion utilisateur", description = "Authentifie l'utilisateur si son compte est actif et valide son mot de passe.")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
@@ -60,6 +54,20 @@ public class AuthController {
     @Operation(summary = "Activation / Désactivation de compte (ADMIN uniquement)")
     public ResponseEntity<Void> toggleStatus(@PathVariable Long userId, @RequestParam boolean enabled) {
         authService.toggleUserStatus(userId, enabled);
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/register")
+    @Operation(summary = "Création d'un compte externe", description = "Saisie des informations de l'utilisateur externe et génération du lien d'activation.")
+    public ResponseEntity<Void> register(@Valid @RequestBody RegisterRequest request) {
+        authService.registerExternal(request);
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    @PostMapping("/set-password")
+    @Operation(summary = "Définition du mot de passe & Activation", description = "Définit un mot de passe robuste et active le compte utilisateur.")
+    public ResponseEntity<Void> setPassword(@Valid @RequestBody SetPasswordRequest request) {
+        authService.setPasswordAndActivate(request);
         return ResponseEntity.ok().build();
     }
 }
