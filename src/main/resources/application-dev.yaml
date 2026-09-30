@@ -6,9 +6,10 @@ spring:
   jpa:
     show-sql: true
     hibernate:
-      ddl-auto: validate
+      ddl-auto: update
   flyway:
-    enabled: true
+      enabled: true
+      clean-disabled: false
 
 springdoc:
   swagger-ui:

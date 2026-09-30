@@ -19,18 +19,23 @@ public class AdminInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        if (userRepository.findAll().stream().noneMatch(u -> u.getRole() == Role.ADMIN)) {
+        String adminEmail = "admin@ugop.org";
+
+        // Vérification de l'existence avant d'insérer pour éviter la violation de contrainte unique
+        if (!userRepository.existsByEmail(adminEmail)) {
             UserEntity admin = UserEntity.builder()
-                    .email("admin@ugop.org")
-                    .password(passwordEncoder.encode("AdminUgop2026!"))
-                    .firstName("System")
-                    .lastName("Admin")
+                    .firstName("Admin")
+                    .lastName("UGOP")
+                    .email(adminEmail)
+                    .password(passwordEncoder.encode("Admin1234!"))
                     .role(Role.ADMIN)
                     .enabled(true)
-                    .lastPasswordResetDate(Instant.now())
                     .build();
+
             userRepository.save(admin);
-            System.out.println("Compte Administrateur initialisé : admin@ugop.org");
+            System.out.println("Compte ADMIN initialisé avec succès : " + adminEmail);
+        } else {
+            System.out.println("Compte ADMIN déjà présent en base de données.");
         }
     }
 }
