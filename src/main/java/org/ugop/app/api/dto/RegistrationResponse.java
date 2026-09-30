@@ -11,5 +11,6 @@ public record RegistrationResponse(
         String status,
         Boolean willParticipateStay,
         Integer childrenCount,
+        String documentUrl,
         Instant createdAt
 ) {}

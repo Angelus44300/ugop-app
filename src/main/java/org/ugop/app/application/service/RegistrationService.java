@@ -54,7 +54,7 @@ public class RegistrationService {
                 .activity(activity)
                 .status(initialStatus)
                 .willParticipateStay(request.willParticipateStay())
-                .childrenCount(request.childrenCount())
+                .childrenCount(request.childrenCount()).documentUrl(request.documentUrl())
                 .build();
 
         return toResponse(registrationRepository.save(registration));
@@ -111,6 +111,7 @@ public class RegistrationService {
                 entity.getStatus().name(),
                 entity.getWillParticipateStay(),
                 entity.getChildrenCount(),
+                entity.getDocumentUrl(),
                 entity.getCreatedAt()
         );
     }

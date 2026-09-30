@@ -44,6 +44,9 @@ public class RegistrationEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "document_url")
+    private String documentUrl;
+
     @PrePersist
     protected void onCreate() {
         this.createdAt = Instant.now();
