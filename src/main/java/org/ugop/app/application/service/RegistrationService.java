@@ -95,8 +95,10 @@ public class RegistrationService {
     }
 
     @Transactional(readOnly = true)
-    public List<RegistrationResponse> getAllRegistrations() {
+    public List<RegistrationResponse> getAllRegistrations(RegistrationStatus status, Long activityId) {
         return registrationRepository.findAll().stream()
+                .filter(r -> status == null || r.getStatus() == status)
+                .filter(r -> activityId == null || r.getActivity().getId().equals(activityId))
                 .map(this::toResponse)
                 .toList();
     }

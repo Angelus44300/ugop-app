@@ -36,9 +36,11 @@ public class RegistrationController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'COLLABORATOR')")
-    @Operation(summary = "Consulter toutes les inscriptions (Responsable / Admin)")
-    public ResponseEntity<List<RegistrationResponse>> getAll() {
-        return ResponseEntity.ok(registrationService.getAllRegistrations());
+    @Operation(summary = "Consulter la liste des inscriptions (avec filtres optionnels)")
+    public ResponseEntity<List<RegistrationResponse>> getAll(
+            @RequestParam(required = false) RegistrationStatus status,
+            @RequestParam(required = false) Long activityId) {
+        return ResponseEntity.ok(registrationService.getAllRegistrations(status, activityId));
     }
 
     @PutMapping("/{id}/status")
