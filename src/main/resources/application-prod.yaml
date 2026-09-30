@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/app_db}
-    username: ${SPRING_DATASOURCE_USERNAME:app_user}
-    password: ${SPRING_DATASOURCE_PASSWORD:app_password}
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
   jpa:
     show-sql: false
     hibernate:
@@ -12,10 +12,12 @@ spring:
 
 springdoc:
   swagger-ui:
+    # Désactivé en production pour limiter l'exposition de l'API
     enabled: false
 
 application:
   security:
     jwt:
-      # Exige obligatoirement la variable d'environnement système sur le serveur
+      # Exige la variable d'environnement issue des secrets de production (Vault / AWS Secrets / CI/CD)
       secret-key: ${JWT_SECRET_KEY}
+      expiration: 28800000 # 8 heures en ms (durée de vie plus courte pour la prod)
