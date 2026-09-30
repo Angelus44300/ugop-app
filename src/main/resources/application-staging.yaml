@@ -17,4 +17,5 @@ springdoc:
 application:
   security:
     jwt:
-      secret-key: ${JWT_SECRET}
+      # Exige obligatoirement la variable d'environnement système sur le serveur
+      secret-key: ${JWT_SECRET_KEY}
