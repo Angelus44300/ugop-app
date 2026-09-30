@@ -6,29 +6,60 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import org.ugop.app.api.dto.AuthResponse;
-import org.ugop.app.api.dto.LoginRequest;
-import org.ugop.app.api.dto.RegisterRequest;
+import org.ugop.app.api.dto.*;
 import org.ugop.app.application.service.AuthService;
 
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
-@Tag(name = "1. Authentification", description = "Endpoints d'inscription et de connexion")
+@Tag(name = "1. Authentification & Comptes", description = "Endpoints de connexion, inscription et administration des comptes")
 public class AuthController {
 
     private final AuthService authService;
 
     @PostMapping("/register")
-    @Operation(summary = "Inscription d'un utilisateur", description = "Crée un nouveau compte et renvoie un token JWT.")
+    @Operation(summary = "Inscription autonome (Utilisateur externe / Parent)", description = "Permet aux utilisateurs externes de créer leur propre compte.")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(authService.registerExternal(request));
     }
 
     @PostMapping("/login")
-    @Operation(summary = "Connexion utilisateur", description = "Authentifie l'utilisateur et retourne un token JWT.")
+    @Operation(summary = "Connexion utilisateur", description = "Authentifie l'utilisateur si son compte est actif et valide son mot de passe.")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
+    }
+
+    @PostMapping("/logout")
+    @Operation(summary = "Déconnexion", description = "Invalide la session côté client (suppression du JWT côté client).")
+    public ResponseEntity<Void> logout() {
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/collaborators")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Création d'un collaborateur interne (ADMIN uniquement)", description = "Seul un administrateur peut créer un compte collaborateur.")
+    public ResponseEntity<Void> createCollaborator(@Valid @RequestBody CreateCollaboratorRequest request) {
+        authService.createCollaborator(request);
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(summary = "Réinitialisation du mot de passe", description = "Permet à l'utilisateur connecté de modifier son mot de passe.")
+    public ResponseEntity<Void> resetPassword(
+            @AuthenticationPrincipal String userEmail,
+            @Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(userEmail, request);
+        return ResponseEntity.ok().build();
+    }
+
+    @PatchMapping("/users/{userId}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Activation / Désactivation de compte (ADMIN uniquement)")
+    public ResponseEntity<Void> toggleStatus(@PathVariable Long userId, @RequestParam boolean enabled) {
+        authService.toggleUserStatus(userId, enabled);
+        return ResponseEntity.ok().build();
     }
 }
