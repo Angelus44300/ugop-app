@@ -11,6 +11,9 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.ugop.app.api.dto.*;
 import org.ugop.app.application.service.AuthService;
+import org.ugop.app.infrastructure.persistence.Role;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -69,5 +72,21 @@ public class AuthController {
     public ResponseEntity<Void> setPassword(@Valid @RequestBody SetPasswordRequest request) {
         authService.setPasswordAndActivate(request);
         return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/forgot-password")
+    @Operation(summary = "Demande de mot de passe oublié", description = "Génère un lien avec jeton transmis par email.")
+    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        authService.forgotPassword(request);
+        return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/users")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Consulter la liste des comptes utilisateurs (ADMIN uniquement)")
+    public ResponseEntity<List<UserResponse>> getAllUsers(
+            @RequestParam(required = false) Role role,
+            @RequestParam(required = false) Boolean enabled) {
+        return ResponseEntity.ok(authService.getAllUsers(role, enabled));
     }
 }

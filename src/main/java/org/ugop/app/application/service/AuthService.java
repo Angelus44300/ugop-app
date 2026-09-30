@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -91,24 +92,29 @@ public class AuthService {
         return new AuthResponse(token, user.getEmail(), user.getFirstName(), user.getLastName(), user.getRole().name());
     }
 
-    // 4. Création d'un collaborateur par un ADMIN
+    // Création collaborateur avec jeton d'activation (Diagramme 1)
     @Transactional
     public void createCollaborator(CreateCollaboratorRequest request) {
         if (userRepository.existsByEmail(request.email())) {
             throw new IllegalArgumentException("Un compte existe déjà avec cet email.");
         }
 
+        String token = UUID.randomUUID().toString();
+
         UserEntity collaborator = UserEntity.builder()
                 .email(request.email())
-                .password(passwordEncoder.encode("Ugop2026!Temp"))
+                .password(passwordEncoder.encode(UUID.randomUUID().toString()))
                 .firstName(request.firstName())
                 .lastName(request.lastName())
                 .role(Role.COLLABORATOR)
-                .enabled(true)
+                .enabled(false) // Inactif jusqu'à la définition du mot de passe par le collaborateur
+                .activationToken(token)
+                .activationTokenExpiry(Instant.now().plus(24, ChronoUnit.HOURS))
                 .lastPasswordResetDate(Instant.now())
                 .build();
 
         userRepository.save(collaborator);
+        System.out.println("Lien d'activation Collaborateur envoyé à " + request.email() + " : http://localhost:8080/api/v1/auth/set-password?token=" + token);
     }
 
     // 5. Réinitialisation du mot de passe
@@ -140,5 +146,37 @@ public class AuthService {
         LocalDate now = LocalDate.now();
         LocalDate lastResetDate = lastReset.atZone(ZoneId.systemDefault()).toLocalDate();
         return now.getMonthValue() == 9 && lastResetDate.isBefore(LocalDate.of(now.getYear(), 9, 1));
+    }
+
+    // Demande de réinitialisation - Mot de passe oublié (Diagramme 3)
+    @Transactional
+    public void forgotPassword(ForgotPasswordRequest request) {
+        UserEntity user = userRepository.findByEmail(request.email())
+                .orElseThrow(() -> new IllegalArgumentException("Aucun compte associé à cet email."));
+
+        String token = UUID.randomUUID().toString();
+        user.setActivationToken(token);
+        user.setActivationTokenExpiry(Instant.now().plus(2, ChronoUnit.HOURS));
+        userRepository.save(user);
+
+        System.out.println("Lien de réinitialisation envoyé à " + request.email() + " : http://localhost:8080/api/v1/auth/set-password?token=" + token);
+    }
+
+    // Consultation de tous les comptes par l'Admin (Diagramme 4)
+    @Transactional(readOnly = true)
+    public List<UserResponse> getAllUsers(Role role, Boolean enabled) {
+        return userRepository.findAll().stream()
+                .filter(u -> role == null || u.getRole() == role)
+                .filter(u -> enabled == null || u.isEnabled() == enabled)
+                .map(u -> new UserResponse(
+                        u.getId(),
+                        u.getEmail(),
+                        u.getFirstName(),
+                        u.getLastName(),
+                        u.getRole().name(),
+                        u.isEnabled(),
+                        u.getCreatedAt()
+                ))
+                .toList();
     }
 }
