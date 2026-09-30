@@ -124,4 +124,25 @@ public class RegistrationService {
                 .orElseThrow(() -> new IllegalArgumentException("Inscription non trouvée"));
         return toResponse(registration);
     }
+
+    @Transactional
+    public RegistrationResponse validateLeisureCenterRegistration(Long registrationId) {
+        RegistrationEntity registration = registrationRepository.findById(registrationId)
+                .orElseThrow(() -> new IllegalArgumentException("Inscription non trouvée"));
+
+        ActivityEntity activity = registration.getActivity();
+
+        // Compter uniquement les inscriptions validées
+        long validatedCount = registrationRepository.countByActivityIdAndStatus(activity.getId(), RegistrationStatus.VALIDATED);
+
+        // Règle du diagramme : contrôle de la capacité disponible
+        if (validatedCount >= activity.getCapacity()) {
+            registration.setStatus(RegistrationStatus.PENDING);
+            registrationRepository.save(registration);
+            throw new IllegalStateException("L'activité est complète, l'inscription est maintenue en liste d'attente.");
+        }
+
+        registration.setStatus(RegistrationStatus.VALIDATED);
+        return toResponse(registrationRepository.save(registration));
+    }
 }
