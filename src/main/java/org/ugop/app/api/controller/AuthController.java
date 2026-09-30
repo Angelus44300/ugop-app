@@ -43,12 +43,10 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
-    @PostMapping("/reset-password")
-    @Operation(summary = "Réinitialisation du mot de passe", description = "Permet à l'utilisateur connecté de modifier son mot de passe.")
-    public ResponseEntity<Void> resetPassword(
-            @AuthenticationPrincipal String userEmail,
-            @Valid @RequestBody ResetPasswordRequest request) {
-        authService.resetPassword(userEmail, request);
+    @PostMapping("/reset-password-confirm")
+    @Operation(summary = "Enregistrer le nouveau mot de passe", description = "L'utilisateur clique sur le lien reçu par email et enregistre son nouveau mot de passe grâce au jeton.")
+    public ResponseEntity<Void> resetPasswordConfirm(@Valid @RequestBody SetPasswordRequest request) {
+        authService.setPasswordAndActivate(request);
         return ResponseEntity.ok().build();
     }
 
@@ -75,7 +73,7 @@ public class AuthController {
     }
 
     @PostMapping("/forgot-password")
-    @Operation(summary = "Demande de mot de passe oublié", description = "Génère un lien avec jeton transmis par email.")
+    @Operation(summary = "Demande de réinitialisation du mot de passe", description = "L'utilisateur externe/collaborateur saisit son email pour recevoir le lien de réinitialisation.")
     public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         authService.forgotPassword(request);
         return ResponseEntity.ok().build();
