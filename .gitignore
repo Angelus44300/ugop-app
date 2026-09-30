@@ -36,5 +36,9 @@ out/
 ### VS Code ###
 .vscode/
 
+# Ignorer tous les fichiers d'environnement
 .env
 .env.*
+
+# Exception : autoriser le fichier d'exemple
+!.env.example
