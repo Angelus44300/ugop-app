@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  postgres-staging:
+    image: postgres:16-alpine
+    container_name: ugop-postgres-staging
+    environment:
+      POSTGRES_DB: ugop_staging_db
+      POSTGRES_USER: ugop_staging_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata_staging:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ugop_staging_user -d ugop_staging_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend-staging:
+    build: .
+    container_name: ugop-backend-staging
+    ports:
+      - "8081:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: staging
+      DB_HOST: postgres-staging
+      DB_PORT: 5432
+      DB_NAME: ugop_staging_db
+      DB_USER: ugop_staging_user
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+    depends_on:
+      postgres-staging:
+        condition: service_healthy
+
+volumes:
+  pgdata_staging:

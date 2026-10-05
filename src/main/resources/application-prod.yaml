@@ -1,23 +1,31 @@
 spring:
+  config:
+    activate:
+      on-profile: prod
   datasource:
-    url: ${SPRING_DATASOURCE_URL}
-    username: ${SPRING_DATASOURCE_USERNAME}
-    password: ${SPRING_DATASOURCE_PASSWORD}
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      idle-timeout: 300000
+      connection-timeout: 20000
   jpa:
     show-sql: false
     hibernate:
       ddl-auto: validate
   flyway:
     enabled: true
+    clean-disabled: true
+    baseline-on-migrate: true
 
-springdoc:
-  swagger-ui:
-    # Désactivé en production pour limiter l'exposition de l'API
-    enabled: false
+jwt:
+  secret: ${JWT_SECRET_KEY}
 
-application:
-  security:
-    jwt:
-      # Exige la variable d'environnement issue des secrets de production (Vault / AWS Secrets / CI/CD)
-      secret-key: ${JWT_SECRET_KEY}
-      expiration: 28800000 # 8 heures en ms (durée de vie plus courte pour la prod)
+logging:
+  level:
+    root: WARN
+    org.ugop.app: INFO
+    org.springframework.web: ERROR
