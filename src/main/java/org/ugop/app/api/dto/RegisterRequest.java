@@ -22,7 +22,7 @@ public record RegisterRequest(
         @NotBlank(message = "Le nom est obligatoire")
         String lastName,
 
-        @NotBlank(message = "Le téléphone est obligatoire")
+        @NotBlank(message = "Le téléphone doit contenir exactement 10 chiffres, sans indicatif international")
         @Pattern(
                 regexp = "^[0-9]{10}$",
                 message = "Le téléphone doit contenir exactement 10 chiffres, sans indicatif international"
