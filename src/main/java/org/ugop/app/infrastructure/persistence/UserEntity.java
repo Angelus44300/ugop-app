@@ -30,6 +30,10 @@ public class UserEntity {
     @Column(name = "last_name", nullable = false)
     private String lastName;
 
+    // Numéro de téléphone : 10 chiffres, sans indicatif international
+    @Column(name = "phone", nullable = false, length = 10)
+    private String phone;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;

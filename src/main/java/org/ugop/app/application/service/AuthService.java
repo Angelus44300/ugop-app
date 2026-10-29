@@ -39,6 +39,7 @@ public class AuthService {
                 .password(passwordEncoder.encode(UUID.randomUUID().toString())) // Mot de passe temporaire inutilisable
                 .firstName(request.firstName())
                 .lastName(request.lastName())
+                .phone(request.phone())
                 .role(Role.EXTERNAL_USER)
                 .enabled(false) // Inactif par défaut jusqu'à activation par l'utilisateur
                 .activationToken(token)
