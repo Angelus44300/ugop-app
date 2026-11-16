@@ -8,10 +8,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.ugop.app.api.dto.*;
 import org.ugop.app.application.service.ActivityService;
+import org.ugop.app.infrastructure.persistence.ActivityType;
 import org.ugop.app.infrastructure.persistence.SessionAttendance;
+import org.ugop.app.infrastructure.persistence.VacationPeriod;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -53,16 +57,25 @@ public class ActivityController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'COLLABORATOR', 'ANIMATEUR')")
-    @Operation(summary = "Lister les activités pour l'équipe")
-    public ResponseEntity<List<ActivityResponse>> getAllActivitiesForStaff() {
-        return ResponseEntity.ok(activityService.getAllActivitiesForStaff());
+    @Operation(summary = "Rechercher les activités pour le catalogue et le planning")
+    public ResponseEntity<List<ActivityResponse>> searchActivities(
+            @RequestParam(required = false) ActivityType type,
+            @RequestParam(required = false) VacationPeriod vacationPeriod,
+            @RequestParam(required = false) LocalDate fromDate,
+            @RequestParam(required = false) LocalDate toDate) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean isParent = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_PARENT".equals(authority.getAuthority()));
+        return ResponseEntity.ok(activityService.searchActivities(type, vacationPeriod, fromDate, toDate, isParent));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Consulter le détail d'une activité")
-    public ResponseEntity<ActivityResponse> getActivityById(@PathVariable Long id) {
-        return ResponseEntity.ok(activityService.getActivityById(id));
+    public ResponseEntity<ActivityDetailResponse> getActivityDetail(@PathVariable Long id) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean isParent = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_PARENT".equals(authority.getAuthority()));
+        return ResponseEntity.ok(activityService.getActivityDetail(id, isParent));
     }
 
     @PutMapping("/{id}")

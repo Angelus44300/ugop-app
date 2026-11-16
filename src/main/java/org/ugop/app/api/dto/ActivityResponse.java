@@ -26,10 +26,12 @@ public record ActivityResponse(
         VacationPeriod vacationPeriod,
         Set<Long> animatorIds,
         int enrolledCount,
+        int remainingPlaces,
         double fillRate
 ) {
     public static ActivityResponse fromEntity(Activity activity, int enrolledCount) {
         Integer maxCapacity = activity.getMaxCapacity();
+        int remainingPlaces = maxCapacity == null ? 0 : Math.max(0, maxCapacity - enrolledCount);
         double fillRate = maxCapacity == null || maxCapacity <= 0
                 ? 0.0
                 : enrolledCount * 100.0 / maxCapacity;
@@ -51,6 +53,7 @@ public record ActivityResponse(
                 activity.getVacationPeriod(),
                 activity.getAnimatorIds() == null ? Set.of() : Set.copyOf(activity.getAnimatorIds()),
                 enrolledCount,
+                remainingPlaces,
                 fillRate
         );
     }

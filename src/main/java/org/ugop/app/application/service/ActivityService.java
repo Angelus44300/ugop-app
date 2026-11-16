@@ -1,9 +1,12 @@
 package org.ugop.app.application.service;
 
 import lombok.RequiredArgsConstructor;
+import jakarta.persistence.EntityNotFoundException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.ugop.app.application.port.RegistrationOpeningPort;
+import org.ugop.app.api.dto.ActivityDetailResponse;
 import org.ugop.app.api.dto.ActivityRequest;
 import org.ugop.app.api.dto.ActivityResponse;
 import org.ugop.app.api.dto.ActivitySessionRequest;
@@ -196,6 +199,31 @@ public class ActivityService {
     @Transactional(readOnly = true)
     public ActivityResponse getActivityById(Long id) {
         return toResponse(getActivity(id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ActivityResponse> searchActivities(
+            ActivityType type,
+            VacationPeriod vacationPeriod,
+            LocalDate fromDate,
+            LocalDate toDate,
+            boolean isParent) {
+        return activityRepository.searchActivities(isParent, type, vacationPeriod, fromDate, toDate)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ActivityDetailResponse getActivityDetail(Long id, boolean isParent) {
+        Activity activity = activityRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Activité introuvable : " + id));
+        if (isParent && activity.getStatus() != ActivityStatus.PUBLISHED) {
+            throw new AccessDeniedException("Cette activité n'est pas accessible");
+        }
+        int enrolledCount = Math.toIntExact(registrationRepository
+                .countByActivityIdAndStatus(id, RegistrationStatus.VALIDATED));
+        return ActivityDetailResponse.fromEntity(activity, enrolledCount);
     }
 
     public ActivitySession planCafeParentsSession(
