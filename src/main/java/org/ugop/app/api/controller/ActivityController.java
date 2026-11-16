@@ -112,6 +112,31 @@ public class ActivityController {
         return ResponseEntity.ok(activityService.assignAnimators(id, animatorIds));
     }
 
+    @GetMapping("/{id}/animators/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE')")
+    @Operation(summary = "Consulter le statut d'affectation des animateurs")
+    public ResponseEntity<ActivityAnimatorAssignmentResponse> getActivityAnimatorStatus(@PathVariable Long id) {
+        return ResponseEntity.ok(activityService.getActivityAnimatorStatus(id));
+    }
+
+    @GetMapping("/{id}/animators/available")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE')")
+    @Operation(summary = "Lister les animateurs disponibles sur la période")
+    public ResponseEntity<List<Long>> getAvailableAnimatorsForActivity(
+            @PathVariable Long id,
+            @RequestParam List<Long> allAnimatorIds) {
+        return ResponseEntity.ok(activityService.getAvailableAnimatorsForActivity(id, allAnimatorIds));
+    }
+
+    @PostMapping("/{id}/animators/{animatorId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE')")
+    @Operation(summary = "Affecter un animateur à une activité")
+    public ResponseEntity<ActivityAnimatorAssignmentResponse> assignAnimatorToActivity(
+            @PathVariable Long id,
+            @PathVariable Long animatorId) {
+        return ResponseEntity.ok(activityService.assignAnimatorToActivity(id, animatorId));
+    }
+
     @PatchMapping("/{id}/room/{roomId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'COLLABORATOR')")
     @Operation(summary = "Associer une salle réservée à une activité")

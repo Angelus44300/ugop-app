@@ -12,6 +12,8 @@ import org.ugop.app.api.dto.ActivityRequest;
 import org.ugop.app.api.dto.ActivityResponse;
 import org.ugop.app.api.dto.ActivitySessionRequest;
 import org.ugop.app.api.dto.AttendanceUpdateRequest;
+import org.ugop.app.api.dto.ActivityAnimatorAssignmentResponse;
+import org.ugop.app.api.exception.AnimatorScheduleConflictException;
 import org.ugop.app.infrastructure.persistence.*;
 
 import java.math.BigDecimal;
@@ -183,6 +185,46 @@ public class ActivityService {
         Activity activity = getActivity(activityId);
         activity.setAnimatorIds(animatorIds == null ? Set.of() : Set.copyOf(animatorIds));
         return toResponse(activityRepository.save(activity));
+    }
+
+    @Transactional(readOnly = true)
+    public ActivityAnimatorAssignmentResponse getActivityAnimatorStatus(Long activityId) {
+        return ActivityAnimatorAssignmentResponse.fromActivity(getActivity(activityId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> getAvailableAnimatorsForActivity(Long activityId, List<Long> allAnimatorIds) {
+        Activity activity = getActivity(activityId);
+        Set<Long> busyAnimatorIds = activityRepository.findBusyAnimatorIdsOnPeriod(
+                activityId,
+                activity.getStartDate(),
+                activity.getEndDate());
+        Set<Long> unavailableAnimatorIds = new HashSet<>(busyAnimatorIds);
+        if (activity.getAnimatorIds() != null) {
+            unavailableAnimatorIds.addAll(activity.getAnimatorIds());
+        }
+
+        return allAnimatorIds.stream()
+                .filter(animatorId -> !unavailableAnimatorIds.contains(animatorId))
+                .distinct()
+                .toList();
+    }
+
+    public ActivityAnimatorAssignmentResponse assignAnimatorToActivity(Long activityId, Long animatorId) {
+        Activity activity = getActivity(activityId);
+        ensureNotCancelled(activity);
+
+        Set<Long> busyAnimatorIds = activityRepository.findBusyAnimatorIdsOnPeriod(
+                activityId,
+                activity.getStartDate(),
+                activity.getEndDate());
+        if (busyAnimatorIds.contains(animatorId)) {
+            throw new AnimatorScheduleConflictException(
+                    "Conflit de créneau : cet animateur est déjà affecté sur cette période");
+        }
+
+        activity.getAnimatorIds().add(animatorId);
+        return ActivityAnimatorAssignmentResponse.fromActivity(activityRepository.save(activity));
     }
 
     public ActivityResponse assignRoom(Long activityId, Long roomId) {

@@ -6,6 +6,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 public interface ActivityRepository extends JpaRepository<Activity, Long> {
 
@@ -30,4 +31,18 @@ public interface ActivityRepository extends JpaRepository<Activity, Long> {
             @Param("vacationPeriod") VacationPeriod vacationPeriod,
             @Param("fromDate") LocalDate fromDate,
             @Param("toDate") LocalDate toDate);
+
+    @Query("""
+            SELECT a
+            FROM Activity act
+            JOIN act.animatorIds a
+            WHERE act.id <> :activityId
+              AND act.status <> 'CANCELLED'
+              AND act.startDate <= :endDate
+              AND act.endDate >= :startDate
+            """)
+    Set<Long> findBusyAnimatorIdsOnPeriod(
+            @Param("activityId") Long activityId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
 }

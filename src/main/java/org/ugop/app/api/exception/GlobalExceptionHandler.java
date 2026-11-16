@@ -15,6 +15,17 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(AnimatorScheduleConflictException.class)
+    public ResponseEntity<ErrorResponse> handleAnimatorScheduleConflictException(
+            AnimatorScheduleConflictException ex) {
+        ErrorResponse errorResponse = ErrorResponse.of(
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                ex.getMessage()
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse);
+    }
+
     @ExceptionHandler(RoomUnavailableException.class)
     public ResponseEntity<ErrorResponse> handleRoomUnavailableException(RoomUnavailableException ex) {
         ErrorResponse errorResponse = ErrorResponse.of(
