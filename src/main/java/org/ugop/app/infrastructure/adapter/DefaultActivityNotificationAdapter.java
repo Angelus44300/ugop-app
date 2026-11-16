@@ -16,10 +16,9 @@ public class DefaultActivityNotificationAdapter implements ActivityNotificationP
             String activityTitle,
             List<Long> parentIds) {
         logger.info(
-                "Notification de modification de l'activité {} ({}) aux parents {}. Une alerte téléphonique est requise.",
+                "Notification de modification de l'activité {} aux parents (nombre={}). Une alerte téléphonique est requise.",
                 activityId,
-                activityTitle,
-                parentIds);
+                parentIds.size());
     }
 
     @Override
@@ -29,10 +28,8 @@ public class DefaultActivityNotificationAdapter implements ActivityNotificationP
             String reason,
             List<Long> parentIds) {
         logger.info(
-                "Notification d'annulation de l'activité {} ({}) aux parents {}. Motif : {}. Une alerte téléphonique est requise.",
+                "Notification d'annulation de l'activité {} aux parents (nombre={}). Une alerte téléphonique est requise.",
                 activityId,
-                activityTitle,
-                parentIds,
-                reason);
+                parentIds.size());
     }
 }

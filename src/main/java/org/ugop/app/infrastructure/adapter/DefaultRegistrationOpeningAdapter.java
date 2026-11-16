@@ -40,14 +40,8 @@ public class DefaultRegistrationOpeningAdapter implements RegistrationOpeningPor
             BigDecimal price,
             Integer maxCapacity) {
         logger.info(
-                "Mise à jour de l'option séjour {} dans le formulaire d'inscription (titre={}, période={}, dates={} à {}, tarif={}, capacité={})",
-                stayId,
-                title,
-                vacationPeriod,
-                startDate,
-                endDate,
-                price,
-                maxCapacity);
+                "Mise à jour de l'option séjour {} dans le formulaire d'inscription.",
+                stayId);
         return true;
     }
 
@@ -64,8 +58,7 @@ public class DefaultRegistrationOpeningAdapter implements RegistrationOpeningPor
     @Override
     public void notifyActivityCancelledToRegistrations(Long activityId, String cancellationReason) {
         logger.info(
-                "Annulation de l'activité {} transmise au module Inscriptions (motif={})",
-                activityId,
-                cancellationReason);
+                "Annulation de l'activité {} transmise au module Inscriptions.",
+                activityId);
     }
 }

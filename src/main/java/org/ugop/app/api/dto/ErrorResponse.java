@@ -10,6 +10,10 @@ public record ErrorResponse(
         Map<String, String> validationErrors,
         Instant timestamp
 ) {
+    public ErrorResponse {
+        validationErrors = validationErrors == null ? null : Map.copyOf(validationErrors);
+    }
+
     public static ErrorResponse of(int status, String error, String message) {
         return new ErrorResponse(status, error, message, null, Instant.now());
     }

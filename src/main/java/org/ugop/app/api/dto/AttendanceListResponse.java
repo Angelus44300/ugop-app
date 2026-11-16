@@ -9,4 +9,8 @@ public record AttendanceListResponse(
         LocalDate date,
         List<AttendanceItemDto> associationChildren,
         List<AttendanceItemDto> stayChildren
-) {}
+) {
+    public AttendanceListResponse {
+        associationChildren = List.copyOf(associationChildren);
+        stayChildren = List.copyOf(stayChildren);
+    }}

@@ -2,6 +2,9 @@ plugins {
 	java
 	id("org.springframework.boot") version "3.3.5"
 	id("io.spring.dependency-management") version "1.1.6"
+	jacoco
+	checkstyle
+	id("com.github.spotbugs") version "6.0.26"
 }
 
 group = "org.ugop"
@@ -48,7 +51,69 @@ dependencies {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+	finalizedBy(tasks.jacocoTestReport)
 }
+
+checkstyle {
+	toolVersion = "10.17.0"
+}
+
+tasks.withType<Checkstyle> {
+	isIgnoreFailures = true
+}
+
+spotbugs {
+	ignoreFailures.set(true)
+}
+
+val coverageExclusions = listOf(
+	"**/api/dto/**",
+	"**/infrastructure/persistence/*Entity.class",
+	"**/infrastructure/persistence/Activity.class",
+	"**/infrastructure/persistence/ActivitySession.class",
+	"**/infrastructure/persistence/SessionAttendance.class",
+	"**/config/**",
+	"**/*Configuration.class",
+	"**/*Config.class",
+	"**/UgopApplication.class"
+)
+
+tasks.jacocoTestReport {
+	dependsOn(tasks.test)
+	reports {
+		html.required = true
+		xml.required = true
+		csv.required = false
+	}
+	classDirectories.setFrom(files(classDirectories.files.map { directory ->
+		fileTree(directory) {
+			exclude(coverageExclusions)
+		}
+	}))
+}
+
+tasks.jacocoTestCoverageVerification {
+	classDirectories.setFrom(files(sourceSets.main.get().output.asFileTree.matching {
+		include("org/ugop/app/application/service/ActivityService.class")
+		exclude(coverageExclusions)
+	}))
+	violationRules {
+		rule {
+			element = "CLASS"
+			includes = listOf("org.ugop.app.application.service.ActivityService")
+			limit {
+				counter = "INSTRUCTION"
+				value = "COVEREDRATIO"
+				minimum = "0.80".toBigDecimal()
+			}
+		}
+	}
+}
+
+tasks.check {
+	dependsOn(tasks.jacocoTestCoverageVerification)
+}
+
 dependencyManagement {
 	imports {
 		mavenBom("org.springframework.ai:spring-ai-bom:1.0.0-M3")

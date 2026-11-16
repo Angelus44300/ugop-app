@@ -10,9 +10,28 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.ugop.app.api.dto.*;
+import org.ugop.app.api.dto.ActivityAnimatorAssignmentResponse;
+import org.ugop.app.api.dto.ActivityDetailResponse;
+import org.ugop.app.api.dto.ActivityRequest;
+import org.ugop.app.api.dto.ActivityResponse;
+import org.ugop.app.api.dto.ActivitySessionRequest;
+import org.ugop.app.api.dto.ActivitySessionResponse;
+import org.ugop.app.api.dto.AttendanceListResponse;
+import org.ugop.app.api.dto.AttendanceUpdateRequest;
+import org.ugop.app.api.dto.CafeParentsSessionRequest;
+import org.ugop.app.api.dto.CancelActivityRequest;
+import org.ugop.app.api.dto.SessionAttendanceResponse;
+import org.ugop.app.api.dto.StayRequest;
 import org.ugop.app.application.service.ActivityService;
 import org.ugop.app.infrastructure.persistence.ActivityType;
 import org.ugop.app.infrastructure.persistence.SessionAttendance;
@@ -31,7 +50,7 @@ public class ActivityController {
     private final ActivityService activityService;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'COLLABORATOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE')")
     @Operation(summary = "Créer une activité")
     public ResponseEntity<ActivityResponse> createActivity(@Valid @RequestBody ActivityRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(activityService.createActivity(request));
@@ -52,12 +71,14 @@ public class ActivityController {
     }
 
     @GetMapping("/catalog")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'ANIMATEUR', 'PARENT')")
     @Operation(summary = "Consulter le catalogue des activités publiées")
     public ResponseEntity<List<ActivityResponse>> getCatalogForParents() {
         return ResponseEntity.ok(activityService.getCatalogForParents());
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'ANIMATEUR', 'PARENT')")
     @Operation(summary = "Rechercher les activités pour le catalogue et le planning")
     public ResponseEntity<List<ActivityResponse>> searchActivities(
             @RequestParam(required = false) ActivityType type,
@@ -71,6 +92,7 @@ public class ActivityController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'ANIMATEUR', 'PARENT')")
     @Operation(summary = "Consulter le détail d'une activité")
     public ResponseEntity<ActivityDetailResponse> getActivityDetail(@PathVariable Long id) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -89,7 +111,7 @@ public class ActivityController {
     }
 
     @PatchMapping("/{id}/publish")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'COLLABORATOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE')")
     @Operation(summary = "Publier une activité")
     public ResponseEntity<ActivityResponse> publishActivity(@PathVariable Long id) {
         return ResponseEntity.ok(activityService.publishActivity(id));
@@ -105,7 +127,7 @@ public class ActivityController {
     }
 
     @PutMapping("/{id}/animators")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'COLLABORATOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE')")
     @Operation(summary = "Affecter des animateurs à une activité")
     public ResponseEntity<ActivityResponse> assignAnimators(
             @PathVariable Long id,
@@ -139,7 +161,7 @@ public class ActivityController {
     }
 
     @PatchMapping("/{id}/room/{roomId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'COLLABORATOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE')")
     @Operation(summary = "Associer une salle réservée à une activité")
     public ResponseEntity<ActivityResponse> assignRoom(
             @PathVariable Long id,
@@ -148,7 +170,7 @@ public class ActivityController {
     }
 
     @PostMapping("/{id}/sessions")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'COLLABORATOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE')")
     @Operation(summary = "Planifier une séance")
     public ResponseEntity<ActivityResponse> addSession(
             @PathVariable Long id,
@@ -157,7 +179,7 @@ public class ActivityController {
     }
 
     @PostMapping("/sessions/{sessionId}/attendance/generate")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'COLLABORATOR', 'ANIMATEUR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'ANIMATEUR')")
     @Operation(summary = "Générer la liste de présence d'une séance")
     public ResponseEntity<List<SessionAttendanceResponse>> generateAttendanceList(
             @PathVariable Long sessionId,

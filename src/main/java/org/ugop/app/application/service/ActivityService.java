@@ -17,7 +17,18 @@ import org.ugop.app.api.dto.AttendanceUpdateRequest;
 import org.ugop.app.api.dto.ActivityAnimatorAssignmentResponse;
 import org.ugop.app.api.exception.AnimatorScheduleConflictException;
 import org.ugop.app.api.exception.RoomUnavailableException;
-import org.ugop.app.infrastructure.persistence.*;
+import org.ugop.app.infrastructure.persistence.Activity;
+import org.ugop.app.infrastructure.persistence.ActivityRepository;
+import org.ugop.app.infrastructure.persistence.ActivitySession;
+import org.ugop.app.infrastructure.persistence.ActivitySessionRepository;
+import org.ugop.app.infrastructure.persistence.ActivityStatus;
+import org.ugop.app.infrastructure.persistence.ActivityType;
+import org.ugop.app.infrastructure.persistence.AttendanceContext;
+import org.ugop.app.infrastructure.persistence.RegistrationRepository;
+import org.ugop.app.infrastructure.persistence.RegistrationStatus;
+import org.ugop.app.infrastructure.persistence.SessionAttendance;
+import org.ugop.app.infrastructure.persistence.SessionAttendanceRepository;
+import org.ugop.app.infrastructure.persistence.VacationPeriod;
 import org.ugop.app.application.port.RoomReservationServicePort;
 
 import java.math.BigDecimal;
@@ -69,13 +80,21 @@ public class ActivityService {
             }
         }
 
+        Integer minAge = request.minAge();
+        if (minAge == null) {
+            minAge = 6;
+        }
+        Integer maxAge = request.maxAge();
+        if (maxAge == null) {
+            maxAge = 16;
+        }
         Activity activity = Activity.builder()
                 .title(request.title())
                 .description(request.description())
                 .type(request.type())
                 .status(ActivityStatus.DRAFT)
-                .minAge(request.minAge() == null ? 6 : request.minAge())
-                .maxAge(request.maxAge() == null ? 16 : request.maxAge())
+                .minAge(minAge)
+                .maxAge(maxAge)
                 .maxCapacity(request.type() == ActivityType.CAFE_PARENTS ? 12 : request.maxCapacity())
                 .price(resolvePrice(request.type(), request.price()))
                 .startDate(request.startDate())
@@ -139,16 +158,24 @@ public class ActivityService {
     }
 
     public ActivityResponse updateActivity(Long id, ActivityRequest request) {
+        validateAgeRange(request);
         Activity activity = activityRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Activité introuvable : " + id));
         ensureNotCancelled(activity);
-        validateAgeRange(request);
 
+        Integer minAge = request.minAge();
+        if (minAge == null) {
+            minAge = 6;
+        }
+        Integer maxAge = request.maxAge();
+        if (maxAge == null) {
+            maxAge = 16;
+        }
         activity.setTitle(request.title());
         activity.setDescription(request.description());
         activity.setType(request.type());
-        activity.setMinAge(request.minAge() == null ? 6 : request.minAge());
-        activity.setMaxAge(request.maxAge() == null ? 16 : request.maxAge());
+        activity.setMinAge(minAge);
+        activity.setMaxAge(maxAge);
         activity.setMaxCapacity(request.type() == ActivityType.CAFE_PARENTS ? 12 : request.maxCapacity());
         activity.setPrice(resolvePrice(request.type(), request.price()));
         activity.setStartDate(request.startDate());
@@ -227,6 +254,9 @@ public class ActivityService {
 
     @Transactional(readOnly = true)
     public List<Long> getAvailableAnimatorsForActivity(Long activityId, List<Long> allAnimatorIds) {
+        if (allAnimatorIds == null) {
+            throw new IllegalArgumentException("La liste des animateurs est obligatoire.");
+        }
         Activity activity = getActivity(activityId);
         Set<Long> busyAnimatorIds = activityRepository.findBusyAnimatorIdsOnPeriod(
                 activityId,
@@ -244,6 +274,9 @@ public class ActivityService {
     }
 
     public ActivityAnimatorAssignmentResponse assignAnimatorToActivity(Long activityId, Long animatorId) {
+        if (animatorId == null) {
+            throw new IllegalArgumentException("L'identifiant de l'animateur est obligatoire.");
+        }
         Activity activity = getActivity(activityId);
         ensureNotCancelled(activity);
 
@@ -256,6 +289,9 @@ public class ActivityService {
                     "Conflit de créneau : cet animateur est déjà affecté sur cette période");
         }
 
+        if (activity.getAnimatorIds() == null) {
+            activity.setAnimatorIds(new HashSet<>());
+        }
         activity.getAnimatorIds().add(animatorId);
         return ActivityAnimatorAssignmentResponse.fromActivity(activityRepository.save(activity));
     }
@@ -267,6 +303,10 @@ public class ActivityService {
     }
 
     public ActivityResponse addSession(Long activityId, ActivitySessionRequest request) {
+        if (request == null || request.sessionDate() == null
+                || request.startTime() == null || request.endTime() == null) {
+            throw new IllegalArgumentException("La date et les heures de la séance sont obligatoires.");
+        }
         Activity activity = getActivity(activityId);
         if (!request.endTime().isAfter(request.startTime())) {
             throw new IllegalArgumentException("L'heure de fin doit être postérieure à l'heure de début.");
@@ -338,6 +378,9 @@ public class ActivityService {
         if (activity.getType() != ActivityType.CAFE_PARENTS) {
             throw new IllegalArgumentException("Cette séance ne peut être planifiée que pour un Café des parents.");
         }
+        if (sessionDate == null) {
+            throw new IllegalArgumentException("La date de la séance est obligatoire.");
+        }
         if (sessionDate.getDayOfWeek() != DayOfWeek.SATURDAY) {
             throw new IllegalArgumentException("Les séances du Café des parents doivent avoir lieu un samedi.");
         }
@@ -358,6 +401,9 @@ public class ActivityService {
 
     @Transactional(readOnly = true)
     public Set<Long> getAvailableAnimatorsForSession(Long sessionId, List<Long> allAnimatorIds) {
+        if (allAnimatorIds == null) {
+            throw new IllegalArgumentException("La liste des animateurs est obligatoire.");
+        }
         ActivitySession session = getSession(sessionId);
         Set<Long> busyAnimatorIds = activitySessionRepository.findBusyAnimatorIds(
                 session.getSessionDate(),
@@ -403,6 +449,9 @@ public class ActivityService {
     }
 
     public AttendanceListResponse generateAttendanceListForActivity(Long activityId, LocalDate date) {
+        if (date == null) {
+            throw new IllegalArgumentException("La date de présence est obligatoire.");
+        }
         Activity activity = getActivity(activityId);
         List<ActivitySession> sessions = activitySessionRepository.findByActivityIdAndSessionDate(activityId, date);
         if (sessions.isEmpty()) {
@@ -416,11 +465,12 @@ public class ActivityService {
         ActivitySession session = sessions.get(0);
         List<RegistrationOpeningPort.EnrolledChildProjection> enrolledChildren =
                 registrationOpeningPort.getValidatedChildrenForActivityOnDate(activityId, date);
+        if (enrolledChildren == null || enrolledChildren.stream().anyMatch(child ->
+                child == null || child.childId() == null || child.context() == null)) {
+            throw new IllegalStateException("Le module Inscriptions a retourné une liste d'enfants invalide.");
+        }
 
         for (RegistrationOpeningPort.EnrolledChildProjection child : enrolledChildren) {
-            if (child.childId() == null || child.context() == null) {
-                throw new IllegalStateException("Le module Inscriptions a retourné un enfant sans identifiant ou contexte.");
-            }
             if (sessionAttendanceRepository.findBySessionIdAndChildIdAndAttendanceContext(
                     session.getId(), child.childId(), child.context()).isEmpty()) {
                 sessionAttendanceRepository.save(SessionAttendance.builder()
@@ -473,6 +523,9 @@ public class ActivityService {
     public AttendanceListResponse recordSessionAttendances(
             Long sessionId,
             List<AttendanceUpdateRequest> updates) {
+        if (updates == null) {
+            throw new IllegalArgumentException("La liste des présences est obligatoire.");
+        }
         ActivitySession session = getSessionForAttendance(sessionId);
         List<SessionAttendance> updatedAttendances = updates.stream()
                 .map(update -> {
@@ -507,6 +560,10 @@ public class ActivityService {
                 registrationOpeningPort.getValidatedChildrenForActivityOnDate(
                         session.getActivity().getId(),
                         session.getSessionDate());
+        if (enrolledChildren == null || enrolledChildren.stream().anyMatch(child ->
+                child == null || child.childId() == null || child.context() == null)) {
+            throw new IllegalStateException("Le module Inscriptions a retourné une liste d'enfants invalide.");
+        }
         Map<AttendanceKey, String> childNames = enrolledChildren.stream()
                 .collect(Collectors.toMap(
                         child -> new AttendanceKey(child.childId(), child.context()),
@@ -544,6 +601,9 @@ public class ActivityService {
     private record AttendanceKey(Long childId, AttendanceContext context) {}
 
     public List<SessionAttendance> generateAttendanceList(Long sessionId, List<Long> enrolledChildIds) {
+        if (enrolledChildIds == null) {
+            throw new IllegalArgumentException("La liste des enfants inscrits est obligatoire.");
+        }
         ActivitySession session = getSession(sessionId);
         for (Long childId : enrolledChildIds) {
             if (childId == null) {
@@ -561,9 +621,12 @@ public class ActivityService {
     }
 
     public List<SessionAttendance> markAttendance(Long sessionId, List<AttendanceUpdateRequest> updates) {
+        if (updates == null) {
+            throw new IllegalArgumentException("La liste des présences est obligatoire.");
+        }
         ActivitySession session = getSession(sessionId);
         for (AttendanceUpdateRequest update : updates) {
-            if (update.childId() == null || update.isPresent() == null) {
+            if (update == null || update.childId() == null || update.isPresent() == null) {
                 throw new IllegalArgumentException("L'identifiant de l'enfant et sa présence sont obligatoires.");
             }
             SessionAttendance attendance = sessionAttendanceRepository
@@ -596,6 +659,9 @@ public class ActivityService {
     }
 
     private void validateAgeRange(ActivityRequest request) {
+        if (request == null || request.type() == null) {
+            throw new IllegalArgumentException("La demande et le type d'activité sont obligatoires.");
+        }
         if (request.type() == ActivityType.CAFE_PARENTS) {
             return;
         }

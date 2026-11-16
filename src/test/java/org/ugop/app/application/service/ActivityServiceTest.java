@@ -3,17 +3,34 @@ package org.ugop.app.application.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import jakarta.persistence.EntityNotFoundException;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
-import org.ugop.app.api.dto.*;
+import org.ugop.app.api.dto.ActivityAnimatorAssignmentResponse;
+import org.ugop.app.api.dto.ActivityRequest;
+import org.ugop.app.api.dto.ActivityResponse;
+import org.ugop.app.api.dto.ActivitySessionRequest;
+import org.ugop.app.api.dto.AttendanceListResponse;
+import org.ugop.app.api.dto.AttendanceUpdateRequest;
 import org.ugop.app.api.exception.AnimatorScheduleConflictException;
 import org.ugop.app.api.exception.RoomUnavailableException;
 import org.ugop.app.application.port.ActivityNotificationPort;
 import org.ugop.app.application.port.RegistrationOpeningPort;
 import org.ugop.app.application.port.RoomReservationServicePort;
-import org.ugop.app.infrastructure.persistence.*;
+import org.ugop.app.infrastructure.persistence.Activity;
+import org.ugop.app.infrastructure.persistence.ActivityRepository;
+import org.ugop.app.infrastructure.persistence.ActivitySession;
+import org.ugop.app.infrastructure.persistence.ActivitySessionRepository;
+import org.ugop.app.infrastructure.persistence.ActivityStatus;
+import org.ugop.app.infrastructure.persistence.ActivityType;
+import org.ugop.app.infrastructure.persistence.AttendanceContext;
+import org.ugop.app.infrastructure.persistence.RegistrationRepository;
+import org.ugop.app.infrastructure.persistence.RegistrationStatus;
+import org.ugop.app.infrastructure.persistence.SessionAttendance;
+import org.ugop.app.infrastructure.persistence.SessionAttendanceRepository;
+import org.ugop.app.infrastructure.persistence.VacationPeriod;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -25,9 +42,23 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ActivityServiceTest {
@@ -309,6 +340,182 @@ class ActivityServiceTest {
                     && iterator.next().getRecordedAt() != null
                     && !iterator.hasNext();
         }));
+    }
+
+    @Test
+    void shouldReadActivityCatalogAndManageAnimatorAndRoomAssignments() {
+        Activity activity = Activity.builder()
+                .id(60L).title("Atelier").type(ActivityType.ATELIER_MERCREDI)
+                .status(ActivityStatus.PUBLISHED).requiredAnimators(3)
+                .animatorIds(new java.util.HashSet<>(Set.of(5L))).build();
+        when(activityRepository.findById(60L)).thenReturn(Optional.of(activity));
+        when(activityRepository.findByStatus(ActivityStatus.PUBLISHED)).thenReturn(List.of(activity));
+        when(activityRepository.findAll()).thenReturn(List.of(activity));
+        when(activityRepository.searchActivities(false, null, null, null, null)).thenReturn(List.of(activity));
+        when(activityRepository.findBusyAnimatorIdsOnPeriod(60L, null, null)).thenReturn(Set.of(7L));
+
+        assertEquals(1, activityService.getCatalogForParents().size());
+        assertEquals(1, activityService.getAllActivitiesForStaff().size());
+        assertEquals(1, activityService.searchActivities(null, null, null, null, false).size());
+        assertEquals(activity.getTitle(), activityService.getActivityById(60L).title());
+        ActivityAnimatorAssignmentResponse assignment = activityService.getActivityAnimatorStatus(60L);
+        assertEquals(Set.of(5L), assignment.assignedAnimatorIds());
+        assertEquals(2, assignment.remainingAnimatorsNeeded());
+        assertEquals(List.of(6L, 8L), activityService.getAvailableAnimatorsForActivity(
+                60L, List.of(5L, 6L, 7L, 8L, 6L)));
+
+        ActivityResponse assigned = activityService.assignAnimators(60L, Set.of(5L, 6L));
+        assertEquals(Set.of(5L, 6L), assigned.animatorIds());
+        assertEquals(60L, activityService.assignRoom(60L, 9L).id());
+        assertEquals(9L, activity.getRoomId());
+        assertThrows(IllegalArgumentException.class,
+                () -> activityService.getAvailableAnimatorsForActivity(60L, null));
+    }
+
+    @Test
+    void shouldCreateStayAndRejectInvalidStayData() {
+        ActivityResponse response = activityService.createStay(
+                "Séjour d'été", "Description", VacationPeriod.ETE_JUILLET,
+                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 5),
+                new BigDecimal("100.00"), 12);
+
+        assertEquals(ActivityStatus.DRAFT, response.status());
+        assertEquals(12, captureSavedActivity().getMaxCapacity());
+        assertThrows(IllegalArgumentException.class, () -> activityService.createStay(
+                "Séjour", "Description", null, LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 9, 2), new BigDecimal("10.00"), 10));
+        assertThrows(IllegalArgumentException.class, () -> activityService.createStay(
+                "Séjour", "Description", VacationPeriod.ETE_JUILLET, LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 9, 2), BigDecimal.ZERO, 10));
+        assertThrows(IllegalArgumentException.class, () -> activityService.createStay(
+                " ", "Description", VacationPeriod.ETE_JUILLET, LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 9, 2), new BigDecimal("10.00"), 10));
+        assertThrows(IllegalArgumentException.class, () -> activityService.createStay(
+                "Séjour", "Description", VacationPeriod.ETE_JUILLET, LocalDate.of(2026, 9, 2),
+                LocalDate.of(2026, 9, 1), new BigDecimal("10.00"), 10));
+    }
+
+    @Test
+    void shouldAddSessionAndPlanCafeParentsSession() {
+        Activity cafe = Activity.builder()
+                .id(70L).type(ActivityType.CAFE_PARENTS).status(ActivityStatus.DRAFT)
+                .sessions(new java.util.ArrayList<>()).build();
+        when(activityRepository.findById(70L)).thenReturn(Optional.of(cafe));
+
+        ActivityResponse response = activityService.addSession(70L, new ActivitySessionRequest(
+                LocalDate.of(2027, 1, 13), LocalTime.of(9, 0), LocalTime.of(10, 0), "Sujet"));
+        assertEquals(70L, response.id());
+        assertEquals(1, cafe.getSessions().size());
+        assertEquals(12, activityService.planCafeParentsSession(
+                70L, LocalDate.of(2027, 1, 16), "Sujet", "Dr Martin").getMaxCapacity());
+        assertThrows(IllegalArgumentException.class, () -> activityService.addSession(70L,
+                new ActivitySessionRequest(LocalDate.of(2027, 1, 13),
+                        LocalTime.of(10, 0), LocalTime.of(9, 0), null)));
+        assertThrows(IllegalArgumentException.class, () -> activityService.addSession(70L, null));
+        assertThrows(IllegalArgumentException.class, () -> activityService.planCafeParentsSession(
+                70L, LocalDate.of(2027, 1, 17), "Sujet", "Dr Martin"));
+
+        Activity other = Activity.builder().id(71L).type(ActivityType.SEJOUR).build();
+        when(activityRepository.findById(71L)).thenReturn(Optional.of(other));
+        assertThrows(IllegalArgumentException.class, () -> activityService.planCafeParentsSession(
+                71L, LocalDate.of(2027, 1, 16), "Sujet", "Dr Martin"));
+    }
+
+    @Test
+    void shouldManageSessionAnimatorAvailabilityAndRegistrationOpening() {
+        Activity activity = Activity.builder().id(80L).build();
+        ActivitySession session = ActivitySession.builder()
+                .id(81L).activity(activity).sessionDate(LocalDate.of(2027, 1, 16))
+                .startTime(LocalTime.of(9, 0)).endTime(LocalTime.of(10, 0))
+                .animatorIds(Set.of()).build();
+        when(activitySessionRepository.findById(81L)).thenReturn(Optional.of(session));
+        when(activitySessionRepository.findBusyAnimatorIds(session.getSessionDate(),
+                session.getStartTime(), session.getEndTime())).thenReturn(Set.of(2L));
+        when(activitySessionRepository.findBusyAnimatorIdsForOtherSessions(81L,
+                session.getSessionDate(), session.getStartTime(), session.getEndTime())).thenReturn(Set.of(3L));
+        when(registrationOpeningPort.openSessionForRegistration(
+                81L, 80L, session.getSessionDate(), null, false)).thenReturn(true, false);
+
+        assertEquals(Set.of(1L), activityService.getAvailableAnimatorsForSession(81L, List.of(1L, 2L)));
+        assertThrows(IllegalArgumentException.class,
+                () -> activityService.assignAnimatorsToSession(81L, Set.of(3L)));
+        assertEquals(Set.of(1L), activityService.assignAnimatorsToSession(81L, Set.of(1L)).getAnimatorIds());
+        assertTrue(activityService.openSessionRegistrations(81L).getIsOpenForRegistration());
+        assertThrows(IllegalStateException.class, () -> activityService.openSessionRegistrations(81L));
+        assertThrows(IllegalArgumentException.class,
+                () -> activityService.getAvailableAnimatorsForSession(81L, null));
+        assertTrue(activityService.assignAnimatorsToSession(81L, null).getAnimatorIds().isEmpty());
+    }
+
+    @Test
+    void shouldReturnSessionAttendanceAndValidateUnknownChildren() {
+        Activity activity = Activity.builder().id(90L).build();
+        ActivitySession session = ActivitySession.builder()
+                .id(91L).activity(activity).sessionDate(LocalDate.of(2027, 2, 1)).build();
+        SessionAttendance attendance = SessionAttendance.builder()
+                .id(92L).session(session).childId(93L).attendanceContext(AttendanceContext.SEJOUR)
+                .isPresent(false).build();
+        when(activitySessionRepository.findById(91L)).thenReturn(Optional.of(session));
+        when(sessionAttendanceRepository.findBySessionIdOrderByIdAsc(91L)).thenReturn(List.of(attendance));
+        when(registrationOpeningPort.getValidatedChildrenForActivityOnDate(90L, session.getSessionDate()))
+                .thenReturn(List.of(new RegistrationOpeningPort.EnrolledChildProjection(
+                        93L, "Dana Martin", AttendanceContext.SEJOUR)));
+
+        AttendanceListResponse result = activityService.getSessionAttendanceList(91L);
+        assertTrue(result.associationChildren().isEmpty());
+        assertEquals("Dana Martin", result.stayChildren().get(0).childFullName());
+        when(sessionAttendanceRepository.findBySessionIdAndChildId(91L, 94L)).thenReturn(Optional.empty());
+        assertThrows(EntityNotFoundException.class, () -> activityService.recordSessionAttendances(
+                91L, List.of(new AttendanceUpdateRequest(94L, true))));
+        assertThrows(IllegalArgumentException.class,
+                () -> activityService.recordSessionAttendances(91L, null));
+        assertThrows(EntityNotFoundException.class, () -> activityService.getSessionAttendanceList(999L));
+    }
+
+    @Test
+    void shouldGenerateAndMarkLegacySessionAttendance() {
+        Activity activity = Activity.builder().id(100L).build();
+        ActivitySession session = ActivitySession.builder().id(101L).activity(activity).build();
+        SessionAttendance existing = SessionAttendance.builder()
+                .id(102L).session(session).childId(103L).build();
+        when(activitySessionRepository.findById(101L)).thenReturn(Optional.of(session));
+        when(sessionAttendanceRepository.existsBySessionIdAndChildId(101L, 103L)).thenReturn(false);
+        when(sessionAttendanceRepository.existsBySessionIdAndChildId(101L, 104L)).thenReturn(true);
+        when(sessionAttendanceRepository.findBySessionId(101L)).thenReturn(List.of(existing));
+        when(sessionAttendanceRepository.findBySessionIdAndChildId(101L, 103L))
+                .thenReturn(Optional.of(existing));
+
+        assertEquals(1, activityService.generateAttendanceList(101L, List.of(103L, 104L)).size());
+        assertEquals(1, activityService.markAttendance(
+                101L, List.of(new AttendanceUpdateRequest(103L, true))).size());
+        assertTrue(existing.getIsPresent());
+        assertNotNull(existing.getRecordedAt());
+        assertThrows(IllegalArgumentException.class,
+                () -> activityService.generateAttendanceList(101L, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> activityService.markAttendance(101L, List.of(new AttendanceUpdateRequest(103L, null))));
+    }
+
+    @Test
+    void shouldRejectInvalidActivityStateChangesAndScheduleInputs() {
+        Activity published = Activity.builder().id(110L).type(ActivityType.ATELIER_MERCREDI)
+                .status(ActivityStatus.PUBLISHED).build();
+        when(activityRepository.findById(110L)).thenReturn(Optional.of(published));
+
+        assertThrows(IllegalStateException.class, () -> activityService.publishActivity(110L));
+        assertThrows(IllegalArgumentException.class, () -> activityService.cancelActivity(110L, " "));
+        assertThrows(IllegalArgumentException.class,
+                () -> activityService.assignAnimatorToActivity(110L, null));
+
+        Activity cancelled = Activity.builder().id(111L).status(ActivityStatus.CANCELLED)
+                .animatorIds(new java.util.HashSet<>()).build();
+        when(activityRepository.findById(111L)).thenReturn(Optional.of(cancelled));
+        assertThrows(IllegalStateException.class, () -> activityService.assignAnimatorToActivity(111L, 1L));
+        assertThrows(IllegalStateException.class, () -> activityService.updateActivity(111L,
+                request(ActivityType.ATELIER_MERCREDI, null, 6, 16, null, null)));
+        assertThrows(IllegalArgumentException.class, () -> activityService.createActivity(null));
+        assertThrows(IllegalArgumentException.class,
+                () -> activityService.updateActivity(110L, null));
     }
 
     private ActivityRequest request(
