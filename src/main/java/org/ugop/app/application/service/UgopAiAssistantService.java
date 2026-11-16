@@ -4,7 +4,7 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
-@Service
+/*@Service
 @Profile("!local")
 public class UgopAiAssistantService {
 
@@ -20,4 +20,4 @@ public class UgopAiAssistantService {
                 .call()
                 .content();
     }
-}
+}*/

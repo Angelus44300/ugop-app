@@ -5,6 +5,9 @@ spring:
     name: ugop-app
   jpa:
     open-in-view: false
+  autoconfigure:
+    exclude:
+      - org.springframework.ai.autoconfigure.openai.OpenAiAutoConfiguration
 
 server:
   port: 8080
