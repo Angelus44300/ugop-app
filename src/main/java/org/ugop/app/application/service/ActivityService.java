@@ -16,7 +16,9 @@ import org.ugop.app.api.dto.AttendanceListResponse;
 import org.ugop.app.api.dto.AttendanceUpdateRequest;
 import org.ugop.app.api.dto.ActivityAnimatorAssignmentResponse;
 import org.ugop.app.api.exception.AnimatorScheduleConflictException;
+import org.ugop.app.api.exception.RoomUnavailableException;
 import org.ugop.app.infrastructure.persistence.*;
+import org.ugop.app.application.port.RoomReservationServicePort;
 
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
@@ -40,9 +42,32 @@ public class ActivityService {
     private final RegistrationRepository registrationRepository;
     private final RegistrationOpeningPort registrationOpeningPort;
     private final ActivityNotificationPort activityNotificationPort;
+    private final RoomReservationServicePort roomReservationServicePort;
 
     public ActivityResponse createActivity(ActivityRequest request) {
         validateAgeRange(request);
+
+        Long roomReservationId = null;
+        if (request.roomId() != null) {
+            if (!roomReservationServicePort.isRoomAvailable(
+                    request.roomId(), request.startDate(), request.endDate())) {
+                throw new RoomUnavailableException();
+            }
+            roomReservationId = roomReservationServicePort.reserveRoomForActivity(
+                    request.roomId(), request.title(), request.startDate(), request.endDate());
+        }
+
+        LocalDate planningOpenDate = null;
+        LocalDate registrationCloseDate = null;
+        if (request.startDate() != null) {
+            if (request.type() == ActivityType.LOISIRS_PETITES_VACANCES) {
+                planningOpenDate = request.startDate().minusMonths(1);
+                registrationCloseDate = request.startDate().minusWeeks(1);
+            } else if (request.type() == ActivityType.LOISIRS_ETE || request.type() == ActivityType.SEJOUR) {
+                planningOpenDate = request.startDate().minusMonths(3);
+                registrationCloseDate = request.startDate().minusMonths(1);
+            }
+        }
 
         Activity activity = Activity.builder()
                 .title(request.title())
@@ -55,9 +80,13 @@ public class ActivityService {
                 .price(resolvePrice(request.type(), request.price()))
                 .startDate(request.startDate())
                 .endDate(request.endDate())
+                .planningOpenDate(planningOpenDate)
+                .registrationCloseDate(registrationCloseDate)
                 .roomId(request.roomId())
+                .roomReservationId(roomReservationId)
                 .psychologistName(request.psychologistName())
                 .vacationPeriod(request.vacationPeriod())
+                .requiredAnimators(request.type() == ActivityType.LOISIRS_ETE ? 5 : 2)
                 .build();
 
         return toResponse(activityRepository.save(activity));
