@@ -79,7 +79,7 @@ public class ActivityController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'COLLABORATOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE')")
     @Operation(summary = "Modifier une activité")
     public ResponseEntity<ActivityResponse> updateActivity(
             @PathVariable Long id,
@@ -95,10 +95,12 @@ public class ActivityController {
     }
 
     @PatchMapping("/{id}/cancel")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE')")
     @Operation(summary = "Annuler une activité")
-    public ResponseEntity<ActivityResponse> cancelActivity(@PathVariable Long id) {
-        return ResponseEntity.ok(activityService.cancelActivity(id));
+    public ResponseEntity<ActivityResponse> cancelActivity(
+            @PathVariable Long id,
+            @Valid @RequestBody CancelActivityRequest request) {
+        return ResponseEntity.ok(activityService.cancelActivity(id, request.reason()));
     }
 
     @PutMapping("/{id}/animators")

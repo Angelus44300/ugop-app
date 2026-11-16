@@ -79,6 +79,9 @@ public class Activity {
     @Column(name = "psychologist_name")
     private String psychologistName;
 
+    @Column(name = "cancellation_reason")
+    private String cancellationReason;
+
     @ElementCollection
     @CollectionTable(
             name = "activity_animators",

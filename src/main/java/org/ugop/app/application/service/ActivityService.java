@@ -5,6 +5,7 @@ import jakarta.persistence.EntityNotFoundException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.ugop.app.application.port.ActivityNotificationPort;
 import org.ugop.app.application.port.RegistrationOpeningPort;
 import org.ugop.app.api.dto.ActivityDetailResponse;
 import org.ugop.app.api.dto.ActivityRequest;
@@ -32,6 +33,7 @@ public class ActivityService {
     private final SessionAttendanceRepository sessionAttendanceRepository;
     private final RegistrationRepository registrationRepository;
     private final RegistrationOpeningPort registrationOpeningPort;
+    private final ActivityNotificationPort activityNotificationPort;
 
     public ActivityResponse createActivity(ActivityRequest request) {
         validateAgeRange(request);
@@ -102,13 +104,14 @@ public class ActivityService {
     }
 
     public ActivityResponse updateActivity(Long id, ActivityRequest request) {
-        Activity activity = getActivity(id);
+        Activity activity = activityRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Activité introuvable : " + id));
+        ensureNotCancelled(activity);
         validateAgeRange(request);
 
         activity.setTitle(request.title());
         activity.setDescription(request.description());
         activity.setType(request.type());
-        activity.setStatus(ActivityStatus.CANCELLED);
         activity.setMinAge(request.minAge() == null ? 6 : request.minAge());
         activity.setMaxAge(request.maxAge() == null ? 16 : request.maxAge());
         activity.setMaxCapacity(request.type() == ActivityType.CAFE_PARENTS ? 12 : request.maxCapacity());
@@ -119,13 +122,38 @@ public class ActivityService {
         activity.setPsychologistName(request.psychologistName());
         activity.setVacationPeriod(request.vacationPeriod());
 
-        return toResponse(activityRepository.save(activity));
+        Activity savedActivity = activityRepository.save(activity);
+        List<Long> parentIds = registrationOpeningPort.getValidatedParentIdsForActivity(id);
+        if (!parentIds.isEmpty()) {
+            activityNotificationPort.notifyParentsOfActivityModification(
+                    id,
+                    savedActivity.getTitle(),
+                    parentIds);
+        }
+        return toResponse(savedActivity);
     }
 
-    public ActivityResponse cancelActivity(Long id) {
-        Activity activity = getActivity(id);
+    public ActivityResponse cancelActivity(Long id, String cancellationReason) {
+        Activity activity = activityRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Activité introuvable : " + id));
+        ensureNotCancelled(activity);
+        if (cancellationReason == null || cancellationReason.isBlank()) {
+            throw new IllegalArgumentException("Le motif d'annulation est obligatoire.");
+        }
         activity.setStatus(ActivityStatus.CANCELLED);
-        return toResponse(activityRepository.save(activity));
+        activity.setCancellationReason(cancellationReason);
+        Activity savedActivity = activityRepository.save(activity);
+
+        List<Long> parentIds = registrationOpeningPort.getValidatedParentIdsForActivity(id);
+        registrationOpeningPort.notifyActivityCancelledToRegistrations(id, cancellationReason);
+        if (!parentIds.isEmpty()) {
+            activityNotificationPort.notifyParentsOfActivityCancellation(
+                    id,
+                    savedActivity.getTitle(),
+                    cancellationReason,
+                    parentIds);
+        }
+        return toResponse(savedActivity);
     }
 
     public ActivityResponse publishActivity(Long id) {
@@ -338,6 +366,12 @@ public class ActivityService {
     private Activity getActivity(Long id) {
         return activityRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Activité introuvable : " + id));
+    }
+
+    private void ensureNotCancelled(Activity activity) {
+        if (activity.getStatus() == ActivityStatus.CANCELLED) {
+            throw new IllegalStateException("L'activité est déjà annulée.");
+        }
     }
 
     private ActivitySession getSession(Long id) {

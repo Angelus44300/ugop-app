@@ -4,6 +4,7 @@ import org.ugop.app.infrastructure.persistence.VacationPeriod;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 public interface RegistrationOpeningPort {
 
@@ -22,4 +23,8 @@ public interface RegistrationOpeningPort {
             LocalDate endDate,
             BigDecimal price,
             Integer maxCapacity);
+
+    List<Long> getValidatedParentIdsForActivity(Long activityId);
+
+    void notifyActivityCancelledToRegistrations(Long activityId, String cancellationReason);
 }

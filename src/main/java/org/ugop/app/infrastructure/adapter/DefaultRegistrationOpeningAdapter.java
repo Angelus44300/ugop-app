@@ -7,6 +7,7 @@ import org.ugop.app.infrastructure.persistence.VacationPeriod;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 public class DefaultRegistrationOpeningAdapter implements RegistrationOpeningPort {
 
@@ -48,5 +49,18 @@ public class DefaultRegistrationOpeningAdapter implements RegistrationOpeningPor
                 price,
                 maxCapacity);
         return true;
+    }
+
+    @Override
+    public List<Long> getValidatedParentIdsForActivity(Long activityId) {
+        return List.of();
+    }
+
+    @Override
+    public void notifyActivityCancelledToRegistrations(Long activityId, String cancellationReason) {
+        logger.info(
+                "Annulation de l'activité {} transmise au module Inscriptions (motif={})",
+                activityId,
+                cancellationReason);
     }
 }
