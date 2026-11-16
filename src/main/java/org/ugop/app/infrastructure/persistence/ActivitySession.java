@@ -6,7 +6,9 @@ import lombok.*;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(name = "activity_sessions")
@@ -35,6 +37,29 @@ public class ActivitySession {
     private LocalTime endTime;
 
     private String topic;
+
+    @Column(name = "psychologist_name")
+    private String psychologistName;
+
+    @Column(name = "max_capacity")
+    private Integer maxCapacity;
+
+    @Column(name = "requires_valid_membership")
+    @Builder.Default
+    private Boolean requiresValidMembership = false;
+
+    @Column(name = "is_open_for_registration")
+    @Builder.Default
+    private Boolean isOpenForRegistration = false;
+
+    @ElementCollection
+    @CollectionTable(
+            name = "session_animators",
+            joinColumns = @JoinColumn(name = "session_id")
+    )
+    @Column(name = "animator_id", nullable = false)
+    @Builder.Default
+    private Set<Long> animatorIds = new HashSet<>();
 
     @OneToMany(mappedBy = "session")
     @Builder.Default

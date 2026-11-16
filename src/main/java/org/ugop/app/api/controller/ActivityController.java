@@ -13,6 +13,7 @@ import org.ugop.app.api.dto.*;
 import org.ugop.app.application.service.ActivityService;
 import org.ugop.app.infrastructure.persistence.SessionAttendance;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
@@ -117,6 +118,47 @@ public class ActivityController {
             @PathVariable Long sessionId,
             @Valid @RequestBody List<@Valid AttendanceUpdateRequest> updates) {
         return ResponseEntity.ok(toAttendanceResponses(activityService.markAttendance(sessionId, updates)));
+    }
+
+    @PostMapping("/{activityId}/cafe-parents/sessions")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE')")
+    @Operation(summary = "Planifier une séance du Café des parents")
+    public ResponseEntity<ActivitySessionResponse> planCafeParentsSession(
+            @PathVariable Long activityId,
+            @Valid @RequestBody CafeParentsSessionRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ActivitySessionResponse.fromEntity(
+                activityService.planCafeParentsSession(
+                        activityId,
+                        request.sessionDate(),
+                        request.topic(),
+                        request.psychologistName())));
+    }
+
+    @GetMapping("/sessions/{sessionId}/available-animators")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE')")
+    @Operation(summary = "Lister les animateurs disponibles sur le créneau")
+    public ResponseEntity<Set<Long>> getAvailableAnimatorsForSession(
+            @PathVariable Long sessionId,
+            @RequestParam List<Long> allAnimatorIds) {
+        return ResponseEntity.ok(activityService.getAvailableAnimatorsForSession(sessionId, allAnimatorIds));
+    }
+
+    @PutMapping("/sessions/{sessionId}/animators")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE')")
+    @Operation(summary = "Affecter les animateurs à une séance")
+    public ResponseEntity<ActivitySessionResponse> assignAnimatorsToSession(
+            @PathVariable Long sessionId,
+            @RequestBody Set<Long> animatorIds) {
+        return ResponseEntity.ok(ActivitySessionResponse.fromEntity(
+                activityService.assignAnimatorsToSession(sessionId, animatorIds)));
+    }
+
+    @PatchMapping("/sessions/{sessionId}/open-registrations")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE')")
+    @Operation(summary = "Transmettre la séance au module Inscriptions et ouvrir les inscriptions")
+    public ResponseEntity<ActivitySessionResponse> openSessionRegistrations(@PathVariable Long sessionId) {
+        return ResponseEntity.ok(ActivitySessionResponse.fromEntity(
+                activityService.openSessionRegistrations(sessionId)));
     }
 
     private List<SessionAttendanceResponse> toAttendanceResponses(List<SessionAttendance> attendances) {

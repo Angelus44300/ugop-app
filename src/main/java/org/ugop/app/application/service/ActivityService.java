@@ -3,6 +3,7 @@ package org.ugop.app.application.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.ugop.app.application.port.RegistrationOpeningPort;
 import org.ugop.app.api.dto.ActivityRequest;
 import org.ugop.app.api.dto.ActivityResponse;
 import org.ugop.app.api.dto.ActivitySessionRequest;
@@ -10,7 +11,11 @@ import org.ugop.app.api.dto.AttendanceUpdateRequest;
 import org.ugop.app.infrastructure.persistence.*;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -23,6 +28,7 @@ public class ActivityService {
     private final ActivitySessionRepository activitySessionRepository;
     private final SessionAttendanceRepository sessionAttendanceRepository;
     private final RegistrationRepository registrationRepository;
+    private final RegistrationOpeningPort registrationOpeningPort;
 
     public ActivityResponse createActivity(ActivityRequest request) {
         validateAgeRange(request);
@@ -128,6 +134,79 @@ public class ActivityService {
     @Transactional(readOnly = true)
     public ActivityResponse getActivityById(Long id) {
         return toResponse(getActivity(id));
+    }
+
+    public ActivitySession planCafeParentsSession(
+            Long activityId,
+            LocalDate sessionDate,
+            String topic,
+            String psychologistName) {
+        Activity activity = getActivity(activityId);
+        if (activity.getType() != ActivityType.CAFE_PARENTS) {
+            throw new IllegalArgumentException("Cette séance ne peut être planifiée que pour un Café des parents.");
+        }
+        if (sessionDate.getDayOfWeek() != DayOfWeek.SATURDAY) {
+            throw new IllegalArgumentException("Les séances du Café des parents doivent avoir lieu un samedi.");
+        }
+
+        ActivitySession session = ActivitySession.builder()
+                .activity(activity)
+                .sessionDate(sessionDate)
+                .startTime(LocalTime.of(10, 30))
+                .endTime(LocalTime.of(12, 0))
+                .maxCapacity(12)
+                .requiresValidMembership(true)
+                .topic(topic)
+                .psychologistName(psychologistName)
+                .build();
+        activity.getSessions().add(session);
+        return activitySessionRepository.save(session);
+    }
+
+    @Transactional(readOnly = true)
+    public Set<Long> getAvailableAnimatorsForSession(Long sessionId, List<Long> allAnimatorIds) {
+        ActivitySession session = getSession(sessionId);
+        Set<Long> busyAnimatorIds = activitySessionRepository.findBusyAnimatorIds(
+                session.getSessionDate(),
+                session.getStartTime(),
+                session.getEndTime());
+        Set<Long> availableAnimatorIds = new HashSet<>(allAnimatorIds);
+        availableAnimatorIds.removeAll(busyAnimatorIds);
+        return Set.copyOf(availableAnimatorIds);
+    }
+
+    public ActivitySession assignAnimatorsToSession(Long sessionId, Set<Long> animatorIds) {
+        ActivitySession session = getSession(sessionId);
+        Set<Long> selectedAnimatorIds = animatorIds == null ? Set.of() : Set.copyOf(animatorIds);
+        Set<Long> busyAnimatorIds = activitySessionRepository.findBusyAnimatorIdsForOtherSessions(
+                sessionId,
+                session.getSessionDate(),
+                session.getStartTime(),
+                session.getEndTime());
+
+        Set<Long> conflicts = new HashSet<>(selectedAnimatorIds);
+        conflicts.retainAll(busyAnimatorIds);
+        if (!conflicts.isEmpty()) {
+            throw new IllegalArgumentException("Un ou plusieurs animateurs sont déjà occupés sur ce créneau.");
+        }
+
+        session.setAnimatorIds(selectedAnimatorIds);
+        return activitySessionRepository.save(session);
+    }
+
+    public ActivitySession openSessionRegistrations(Long sessionId) {
+        ActivitySession session = getSession(sessionId);
+        boolean opened = registrationOpeningPort.openSessionForRegistration(
+                session.getId(),
+                session.getActivity().getId(),
+                session.getSessionDate(),
+                session.getMaxCapacity(),
+                Boolean.TRUE.equals(session.getRequiresValidMembership()));
+        if (!opened) {
+            throw new IllegalStateException("Le module Inscriptions n'a pas pu ouvrir les inscriptions pour cette séance.");
+        }
+        session.setIsOpenForRegistration(true);
+        return activitySessionRepository.save(session);
     }
 
     public List<SessionAttendance> generateAttendanceList(Long sessionId, List<Long> enrolledChildIds) {
