@@ -29,6 +29,11 @@ public class SessionAttendance {
     @Builder.Default
     private Boolean isPresent = false;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "attendance_context", nullable = false)
+    @Builder.Default
+    private AttendanceContext attendanceContext = AttendanceContext.ASSOCIATION;
+
     @Column(name = "recorded_at")
     private LocalDateTime recordedAt;
 }

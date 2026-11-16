@@ -48,6 +48,9 @@ public class Activity {
     @Column(name = "max_capacity", nullable = false)
     private Integer maxCapacity;
 
+    @Column(name = "required_animators")
+    private Integer requiredAnimators;
+
     @Column(precision = 10, scale = 2)
     private BigDecimal price;
 
@@ -57,8 +60,17 @@ public class Activity {
     @Column(name = "end_date")
     private LocalDate endDate;
 
+    @Column(name = "planning_open_date")
+    private LocalDate planningOpenDate;
+
+    @Column(name = "registration_close_date")
+    private LocalDate registrationCloseDate;
+
     @Column(name = "room_id")
     private Long roomId;
+
+    @Column(name = "room_reservation_id")
+    private Long roomReservationId;
 
     @Column(name = "psychologist_name")
     private String psychologistName;
@@ -93,6 +105,18 @@ public class Activity {
         }
         if (type == ActivityType.LOISIRS_ETE && price == null) {
             price = new BigDecimal("25.00");
+        }
+        if (requiredAnimators == null) {
+            requiredAnimators = type == ActivityType.LOISIRS_ETE ? 5 : 2;
+        }
+        if (startDate != null) {
+            if (type == ActivityType.LOISIRS_PETITES_VACANCES) {
+                registrationCloseDate = startDate.minusWeeks(1);
+                planningOpenDate = startDate.minusMonths(1);
+            } else if (type == ActivityType.LOISIRS_ETE || type == ActivityType.SEJOUR) {
+                registrationCloseDate = startDate.minusMonths(1);
+                planningOpenDate = startDate.minusMonths(3);
+            }
         }
     }
 }
