@@ -6,9 +6,12 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Set;
 
 public interface ActivitySessionRepository extends JpaRepository<ActivitySession, Long> {
+
+    List<ActivitySession> findByActivityIdAndSessionDate(Long activityId, LocalDate sessionDate);
 
     @Query("""
             SELECT a

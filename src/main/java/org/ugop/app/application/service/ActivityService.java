@@ -11,6 +11,8 @@ import org.ugop.app.api.dto.ActivityDetailResponse;
 import org.ugop.app.api.dto.ActivityRequest;
 import org.ugop.app.api.dto.ActivityResponse;
 import org.ugop.app.api.dto.ActivitySessionRequest;
+import org.ugop.app.api.dto.AttendanceItemDto;
+import org.ugop.app.api.dto.AttendanceListResponse;
 import org.ugop.app.api.dto.AttendanceUpdateRequest;
 import org.ugop.app.api.dto.ActivityAnimatorAssignmentResponse;
 import org.ugop.app.api.exception.AnimatorScheduleConflictException;
@@ -367,6 +369,67 @@ public class ActivityService {
         }
         session.setIsOpenForRegistration(true);
         return activitySessionRepository.save(session);
+    }
+
+    public AttendanceListResponse generateAttendanceListForActivity(Long activityId, LocalDate date) {
+        Activity activity = getActivity(activityId);
+        List<ActivitySession> sessions = activitySessionRepository.findByActivityIdAndSessionDate(activityId, date);
+        if (sessions.isEmpty()) {
+            throw new IllegalArgumentException("Aucune séance trouvée pour cette activité à cette date.");
+        }
+        if (sessions.size() > 1) {
+            throw new IllegalArgumentException(
+                    "Plusieurs séances sont planifiées pour cette activité à cette date; la liste est ambiguë.");
+        }
+
+        ActivitySession session = sessions.get(0);
+        List<RegistrationOpeningPort.EnrolledChildProjection> enrolledChildren =
+                registrationOpeningPort.getValidatedChildrenForActivityOnDate(activityId, date);
+
+        for (RegistrationOpeningPort.EnrolledChildProjection child : enrolledChildren) {
+            if (child.childId() == null || child.context() == null) {
+                throw new IllegalStateException("Le module Inscriptions a retourné un enfant sans identifiant ou contexte.");
+            }
+            if (sessionAttendanceRepository.findBySessionIdAndChildIdAndAttendanceContext(
+                    session.getId(), child.childId(), child.context()).isEmpty()) {
+                sessionAttendanceRepository.save(SessionAttendance.builder()
+                        .session(session)
+                        .childId(child.childId())
+                        .attendanceContext(child.context())
+                        .isPresent(false)
+                        .build());
+            }
+        }
+
+        List<AttendanceItemDto> associationChildren = enrolledChildren.stream()
+                .filter(child -> child.context() == AttendanceContext.ASSOCIATION)
+                .map(child -> toAttendanceItem(session.getId(), child))
+                .toList();
+        List<AttendanceItemDto> stayChildren = enrolledChildren.stream()
+                .filter(child -> child.context() == AttendanceContext.SEJOUR)
+                .map(child -> toAttendanceItem(session.getId(), child))
+                .toList();
+
+        return new AttendanceListResponse(
+                activity.getId(),
+                session.getId(),
+                date,
+                associationChildren,
+                stayChildren);
+    }
+
+    private AttendanceItemDto toAttendanceItem(
+            Long sessionId,
+            RegistrationOpeningPort.EnrolledChildProjection child) {
+        SessionAttendance attendance = sessionAttendanceRepository
+                .findBySessionIdAndChildIdAndAttendanceContext(sessionId, child.childId(), child.context())
+                .orElseThrow(() -> new IllegalStateException("La ligne de présence n'a pas été créée."));
+        return new AttendanceItemDto(
+                attendance.getId(),
+                child.childId(),
+                child.childFullName(),
+                child.context(),
+                attendance.getIsPresent());
     }
 
     public List<SessionAttendance> generateAttendanceList(Long sessionId, List<Long> enrolledChildIds) {

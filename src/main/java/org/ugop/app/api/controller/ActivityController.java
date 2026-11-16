@@ -11,6 +11,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.ugop.app.api.dto.*;
 import org.ugop.app.application.service.ActivityService;
 import org.ugop.app.infrastructure.persistence.ActivityType;
@@ -172,6 +173,16 @@ public class ActivityController {
             @PathVariable Long sessionId,
             @Valid @RequestBody List<@Valid AttendanceUpdateRequest> updates) {
         return ResponseEntity.ok(toAttendanceResponses(activityService.markAttendance(sessionId, updates)));
+    }
+
+    @PostMapping("/{id}/attendance-list")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'ANIMATEUR')")
+    @Operation(summary = "Générer la liste de présence pour une date")
+    public ResponseEntity<AttendanceListResponse> generateAttendanceListForActivity(
+            @PathVariable Long id,
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ResponseEntity.ok(activityService.generateAttendanceListForActivity(id, date));
     }
 
     @PostMapping("/{activityId}/cafe-parents/sessions")

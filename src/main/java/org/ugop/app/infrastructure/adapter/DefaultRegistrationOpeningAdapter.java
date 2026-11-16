@@ -57,6 +57,11 @@ public class DefaultRegistrationOpeningAdapter implements RegistrationOpeningPor
     }
 
     @Override
+    public List<EnrolledChildProjection> getValidatedChildrenForActivityOnDate(Long activityId, LocalDate date) {
+        return List.of();
+    }
+
+    @Override
     public void notifyActivityCancelledToRegistrations(Long activityId, String cancellationReason) {
         logger.info(
                 "Annulation de l'activité {} transmise au module Inscriptions (motif={})",
