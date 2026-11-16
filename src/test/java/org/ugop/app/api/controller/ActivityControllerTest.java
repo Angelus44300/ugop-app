@@ -20,6 +20,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -41,6 +42,12 @@ class ActivityControllerTest {
     void parentCanBrowseButCannotCreateOrPublishActivities() throws Exception {
         when(activityService.searchActivities(null, null, null, null, true)).thenReturn(List.of());
 
+        mockMvc.perform(options("/api/v1/activities")
+                        .header("Origin", "https://ugop.example")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("Access-Control-Allow-Origin", "*"));
         mockMvc.perform(get("/api/v1/activities"))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/v1/activities")

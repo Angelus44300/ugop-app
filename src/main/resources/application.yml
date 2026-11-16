@@ -1,6 +1,6 @@
 spring:
   profiles:
-    active: dev
+    active: ${SPRING_PROFILES_ACTIVE:dev}
   application:
     name: ugop-app
   jpa:
@@ -15,4 +15,4 @@ server:
 application:
   security:
     jwt:
-      expiration: 86400000 # 24 heures
+      expiration: 86400000

@@ -1,13 +1,19 @@
-# Étape 1 : Build de l'application avec Gradle
-FROM gradle:8.5-jdk21 AS builder
+# Stage 1: build the Spring Boot executable jar.
+FROM eclipse-temurin:21-jdk-alpine AS build
 WORKDIR /app
-COPY . .
-RUN ./gradlew bootJar --no-daemon -x test
+COPY gradlew settings.gradle.kts build.gradle.kts ./
+COPY gradle ./gradle
+RUN chmod +x gradlew
+COPY src ./src
+RUN ./gradlew --no-daemon bootJar -x test
 
-# Étape 2 : Image d'exécution légère
-FROM eclipse-temurin:21-jre-alpine
+# Stage 2: run as an unprivileged user.
+FROM eclipse-temurin:21-jre-alpine AS runtime
 WORKDIR /app
-COPY --from=builder /app/build/libs/*.jar app.jar
+RUN addgroup -S spring && adduser -S spring -G spring
+COPY --from=build --chown=spring:spring /app/build/libs/*.jar /app/app.jar
 
+ENV PORT=8080
+USER spring
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["sh", "-c", "exec java -Dserver.port=${PORT:-8080} -jar /app/app.jar"]

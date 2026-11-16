@@ -4,3 +4,8 @@ build
 out
 .idea
 *.iml
+.env
+.env.*
+!.env.example
+!.env.staging.example
+s.env

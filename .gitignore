@@ -42,3 +42,4 @@ out/
 
 # Exception : autoriser le fichier d'exemple
 !.env.example
+!.env.staging.example
