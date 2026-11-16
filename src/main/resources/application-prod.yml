@@ -23,6 +23,7 @@ springdoc:
     enabled: false
 
 server:
+  port: ${PORT:8080}
   error:
     include-stacktrace: never
 
