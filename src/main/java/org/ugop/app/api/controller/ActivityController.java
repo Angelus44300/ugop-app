@@ -32,6 +32,20 @@ public class ActivityController {
         return ResponseEntity.status(HttpStatus.CREATED).body(activityService.createActivity(request));
     }
 
+    @PostMapping("/stays")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE')")
+    @Operation(summary = "Créer un séjour de vacances")
+    public ResponseEntity<ActivityResponse> createStay(@Valid @RequestBody StayRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(activityService.createStay(
+                request.title(),
+                request.description(),
+                request.vacationPeriod(),
+                request.startDate(),
+                request.endDate(),
+                request.price(),
+                request.maxCapacity()));
+    }
+
     @GetMapping("/catalog")
     @Operation(summary = "Consulter le catalogue des activités publiées")
     public ResponseEntity<List<ActivityResponse>> getCatalogForParents() {

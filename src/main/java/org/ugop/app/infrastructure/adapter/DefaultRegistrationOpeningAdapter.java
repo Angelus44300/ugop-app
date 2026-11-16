@@ -3,7 +3,9 @@ package org.ugop.app.infrastructure.adapter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ugop.app.application.port.RegistrationOpeningPort;
+import org.ugop.app.infrastructure.persistence.VacationPeriod;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public class DefaultRegistrationOpeningAdapter implements RegistrationOpeningPort {
@@ -24,6 +26,27 @@ public class DefaultRegistrationOpeningAdapter implements RegistrationOpeningPor
                 sessionDate,
                 maxCapacity,
                 requiresValidFamilyMembership);
+        return true;
+    }
+
+    @Override
+    public boolean registerStayOptionInEnrollmentForm(
+            Long stayId,
+            String title,
+            VacationPeriod vacationPeriod,
+            LocalDate startDate,
+            LocalDate endDate,
+            BigDecimal price,
+            Integer maxCapacity) {
+        logger.info(
+                "Mise à jour de l'option séjour {} dans le formulaire d'inscription (titre={}, période={}, dates={} à {}, tarif={}, capacité={})",
+                stayId,
+                title,
+                vacationPeriod,
+                startDate,
+                endDate,
+                price,
+                maxCapacity);
         return true;
     }
 }

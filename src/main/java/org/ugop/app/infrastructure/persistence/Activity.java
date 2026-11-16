@@ -72,6 +72,10 @@ public class Activity {
     @Column(name = "room_reservation_id")
     private Long roomReservationId;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "vacation_period")
+    private VacationPeriod vacationPeriod;
+
     @Column(name = "psychologist_name")
     private String psychologistName;
 

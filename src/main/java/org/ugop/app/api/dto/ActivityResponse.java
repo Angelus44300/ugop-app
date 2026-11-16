@@ -3,6 +3,7 @@ package org.ugop.app.api.dto;
 import org.ugop.app.infrastructure.persistence.Activity;
 import org.ugop.app.infrastructure.persistence.ActivityStatus;
 import org.ugop.app.infrastructure.persistence.ActivityType;
+import org.ugop.app.infrastructure.persistence.VacationPeriod;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -22,6 +23,7 @@ public record ActivityResponse(
         LocalDate endDate,
         Long roomId,
         String psychologistName,
+        VacationPeriod vacationPeriod,
         Set<Long> animatorIds,
         int enrolledCount,
         double fillRate
@@ -46,6 +48,7 @@ public record ActivityResponse(
                 activity.getEndDate(),
                 activity.getRoomId(),
                 activity.getPsychologistName(),
+                activity.getVacationPeriod(),
                 activity.getAnimatorIds() == null ? Set.of() : Set.copyOf(activity.getAnimatorIds()),
                 enrolledCount,
                 fillRate

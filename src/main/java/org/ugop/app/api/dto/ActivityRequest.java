@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.ugop.app.infrastructure.persistence.ActivityType;
+import org.ugop.app.infrastructure.persistence.VacationPeriod;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -19,5 +20,6 @@ public record ActivityRequest(
         LocalDate startDate,
         LocalDate endDate,
         Long roomId,
-        String psychologistName
+        String psychologistName,
+        VacationPeriod vacationPeriod
 ) {}

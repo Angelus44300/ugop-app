@@ -46,9 +46,56 @@ public class ActivityService {
                 .endDate(request.endDate())
                 .roomId(request.roomId())
                 .psychologistName(request.psychologistName())
+                .vacationPeriod(request.vacationPeriod())
                 .build();
 
         return toResponse(activityRepository.save(activity));
+    }
+
+    public ActivityResponse createStay(
+            String title,
+            String description,
+            VacationPeriod vacationPeriod,
+            LocalDate startDate,
+            LocalDate endDate,
+            BigDecimal price,
+            Integer maxCapacity) {
+        if (vacationPeriod == null) {
+            throw new IllegalArgumentException("La période de vacances est obligatoire pour un séjour.");
+        }
+        if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Le tarif du séjour doit être supérieur à zéro.");
+        }
+        if (startDate == null || startDate.isBefore(LocalDate.of(2026, 9, 1))) {
+            throw new IllegalArgumentException("La date de début du séjour doit être le 1er septembre 2026 ou ultérieure.");
+        }
+        if (title == null || title.isBlank()) {
+            throw new IllegalArgumentException("Le titre du séjour est obligatoire.");
+        }
+        if (maxCapacity == null || maxCapacity < 1) {
+            throw new IllegalArgumentException("La capacité maximale doit être au moins égale à 1.");
+        }
+        if (endDate != null && endDate.isBefore(startDate)) {
+            throw new IllegalArgumentException("La date de fin du séjour ne peut pas précéder sa date de début.");
+        }
+
+        Activity stay = Activity.builder()
+                .title(title)
+                .description(description)
+                .type(ActivityType.SEJOUR)
+                .status(ActivityStatus.DRAFT)
+                .minAge(6)
+                .maxAge(16)
+                .vacationPeriod(vacationPeriod)
+                .startDate(startDate)
+                .endDate(endDate)
+                .price(price)
+                .maxCapacity(maxCapacity)
+                .roomId(null)
+                .roomReservationId(null)
+                .build();
+
+        return toResponse(activityRepository.save(stay));
     }
 
     public ActivityResponse updateActivity(Long id, ActivityRequest request) {
@@ -67,6 +114,7 @@ public class ActivityService {
         activity.setEndDate(request.endDate());
         activity.setRoomId(request.roomId());
         activity.setPsychologistName(request.psychologistName());
+        activity.setVacationPeriod(request.vacationPeriod());
 
         return toResponse(activityRepository.save(activity));
     }
@@ -81,6 +129,20 @@ public class ActivityService {
         Activity activity = getActivity(id);
         if (activity.getStatus() != ActivityStatus.DRAFT) {
             throw new IllegalStateException("Seule une activité en brouillon peut être publiée.");
+        }
+        if (activity.getType() == ActivityType.SEJOUR) {
+            boolean registered = registrationOpeningPort.registerStayOptionInEnrollmentForm(
+                    activity.getId(),
+                    activity.getTitle(),
+                    activity.getVacationPeriod(),
+                    activity.getStartDate(),
+                    activity.getEndDate(),
+                    activity.getPrice(),
+                    activity.getMaxCapacity());
+            if (!registered) {
+                throw new IllegalStateException(
+                        "Le module Inscriptions n'a pas pu ajouter le séjour au formulaire d'inscription.");
+            }
         }
         activity.setStatus(ActivityStatus.PUBLISHED);
         return toResponse(activityRepository.save(activity));
