@@ -25,7 +25,9 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -431,6 +433,86 @@ public class ActivityService {
                 child.context(),
                 attendance.getIsPresent());
     }
+
+    @Transactional(readOnly = true)
+    public AttendanceListResponse getSessionAttendanceList(Long sessionId) {
+        ActivitySession session = getSessionForAttendance(sessionId);
+        List<SessionAttendance> attendances = sessionAttendanceRepository.findBySessionIdOrderByIdAsc(sessionId);
+        return toAttendanceListResponse(session, attendances);
+    }
+
+    public AttendanceListResponse recordSessionAttendances(
+            Long sessionId,
+            List<AttendanceUpdateRequest> updates) {
+        ActivitySession session = getSessionForAttendance(sessionId);
+        List<SessionAttendance> updatedAttendances = updates.stream()
+                .map(update -> {
+                    if (update.childId() == null || update.isPresent() == null) {
+                        throw new IllegalArgumentException("L'identifiant de l'enfant et sa présence sont obligatoires.");
+                    }
+                    SessionAttendance attendance = sessionAttendanceRepository
+                            .findBySessionIdAndChildId(sessionId, update.childId())
+                            .orElseThrow(() -> new EntityNotFoundException(
+                                    "L'enfant " + update.childId() + " ne figure pas sur la liste de présence de cette séance."));
+                    attendance.setIsPresent(update.isPresent());
+                    attendance.setRecordedAt(LocalDateTime.now());
+                    return attendance;
+                })
+                .toList();
+        sessionAttendanceRepository.saveAll(updatedAttendances);
+
+        return toAttendanceListResponse(
+                session,
+                sessionAttendanceRepository.findBySessionIdOrderByIdAsc(sessionId));
+    }
+
+    private ActivitySession getSessionForAttendance(Long sessionId) {
+        return activitySessionRepository.findById(sessionId)
+                .orElseThrow(() -> new EntityNotFoundException("Séance introuvable : " + sessionId));
+    }
+
+    private AttendanceListResponse toAttendanceListResponse(
+            ActivitySession session,
+            List<SessionAttendance> attendances) {
+        List<RegistrationOpeningPort.EnrolledChildProjection> enrolledChildren =
+                registrationOpeningPort.getValidatedChildrenForActivityOnDate(
+                        session.getActivity().getId(),
+                        session.getSessionDate());
+        Map<AttendanceKey, String> childNames = enrolledChildren.stream()
+                .collect(Collectors.toMap(
+                        child -> new AttendanceKey(child.childId(), child.context()),
+                        RegistrationOpeningPort.EnrolledChildProjection::childFullName,
+                        (firstName, ignored) -> firstName));
+
+        List<AttendanceItemDto> associationChildren = attendances.stream()
+                .filter(attendance -> attendance.getAttendanceContext() == AttendanceContext.ASSOCIATION)
+                .map(attendance -> toAttendanceItem(attendance, childNames))
+                .toList();
+        List<AttendanceItemDto> stayChildren = attendances.stream()
+                .filter(attendance -> attendance.getAttendanceContext() == AttendanceContext.SEJOUR)
+                .map(attendance -> toAttendanceItem(attendance, childNames))
+                .toList();
+
+        return new AttendanceListResponse(
+                session.getActivity().getId(),
+                session.getId(),
+                session.getSessionDate(),
+                associationChildren,
+                stayChildren);
+    }
+
+    private AttendanceItemDto toAttendanceItem(
+            SessionAttendance attendance,
+            Map<AttendanceKey, String> childNames) {
+        return new AttendanceItemDto(
+                attendance.getId(),
+                attendance.getChildId(),
+                childNames.get(new AttendanceKey(attendance.getChildId(), attendance.getAttendanceContext())),
+                attendance.getAttendanceContext(),
+                attendance.getIsPresent());
+    }
+
+    private record AttendanceKey(Long childId, AttendanceContext context) {}
 
     public List<SessionAttendance> generateAttendanceList(Long sessionId, List<Long> enrolledChildIds) {
         ActivitySession session = getSession(sessionId);

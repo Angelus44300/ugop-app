@@ -9,6 +9,8 @@ public interface SessionAttendanceRepository extends JpaRepository<SessionAttend
 
     List<SessionAttendance> findBySessionId(Long sessionId);
 
+    List<SessionAttendance> findBySessionIdOrderByIdAsc(Long sessionId);
+
     boolean existsBySessionIdAndChildId(Long sessionId, Long childId);
 
     Optional<SessionAttendance> findBySessionIdAndChildId(Long sessionId, Long childId);

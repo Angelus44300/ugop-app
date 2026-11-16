@@ -166,13 +166,20 @@ public class ActivityController {
                 activityService.generateAttendanceList(sessionId, enrolledChildIds)));
     }
 
+    @GetMapping("/sessions/{sessionId}/attendance")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'ANIMATEUR')")
+    @Operation(summary = "Consulter la liste de présence d'une séance")
+    public ResponseEntity<AttendanceListResponse> getSessionAttendanceList(@PathVariable Long sessionId) {
+        return ResponseEntity.ok(activityService.getSessionAttendanceList(sessionId));
+    }
+
     @PutMapping("/sessions/{sessionId}/attendance")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'COLLABORATOR', 'ANIMATEUR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE', 'ANIMATEUR')")
     @Operation(summary = "Enregistrer les présences d'une séance")
-    public ResponseEntity<List<SessionAttendanceResponse>> markAttendance(
+    public ResponseEntity<AttendanceListResponse> recordSessionAttendances(
             @PathVariable Long sessionId,
             @Valid @RequestBody List<@Valid AttendanceUpdateRequest> updates) {
-        return ResponseEntity.ok(toAttendanceResponses(activityService.markAttendance(sessionId, updates)));
+        return ResponseEntity.ok(activityService.recordSessionAttendances(sessionId, updates));
     }
 
     @PostMapping("/{id}/attendance-list")
