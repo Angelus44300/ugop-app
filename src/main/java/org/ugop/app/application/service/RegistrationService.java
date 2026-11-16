@@ -13,7 +13,7 @@ import java.util.List;
 public class RegistrationService {
 
     private final RegistrationRepository registrationRepository;
-    private final ActivityRepository activityRepository;
+    private final LegacyActivityRepository activityRepository;
     private final MemberRepository memberRepository;
     private final FamilyRepository familyRepository;
     private final PlanningService planningService;
