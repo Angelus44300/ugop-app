@@ -2,6 +2,9 @@ package org.ugop.app.api.exception;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authorization.AuthorizationResult;
+import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -26,6 +29,23 @@ class GlobalExceptionHandlerTest {
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals("Invalid input", response.getBody().message());
         assertNotNull(response.getBody().timestamp());
+    }
+
+    @Test
+    void mapsAccessDeniedToForbidden() {
+        var response = handler.handleAccessDeniedException(new AccessDeniedException("Denied"));
+
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+        assertEquals("Denied", response.getBody().message());
+    }
+
+    @Test
+    void mapsAuthorizationDeniedToForbidden() {
+        var response = handler.handleAccessDeniedException(
+                new AuthorizationDeniedException("Denied", mock(AuthorizationResult.class)));
+
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+        assertEquals("Denied", response.getBody().message());
     }
 
     @Test
