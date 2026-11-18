@@ -8,7 +8,7 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
-import org.ugop.app.infrastructure.config.AdminInitializer;
+import org.ugop.app.infrastructure.config.AdminDataInitializer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 abstract class StagingProfileTest {
 
     @MockBean
-    private AdminInitializer adminInitializer;
+    private AdminDataInitializer adminDataInitializer;
 
     @Autowired
     private TestRestTemplate restTemplate;
