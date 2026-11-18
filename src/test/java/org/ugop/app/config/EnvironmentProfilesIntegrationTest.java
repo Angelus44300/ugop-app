@@ -47,6 +47,13 @@ abstract class StagingProfileTest {
         assertThat(health.getBody()).contains("\"status\":\"UP\"");
         assertThat(apiDocs.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(apiDocs.getBody()).contains("\"openapi\"");
+        assertThat(apiDocs.getBody())
+                .contains("\"title\":\"UGOP API\"")
+                .contains("\"version\":\"v1\"")
+                .contains("\"description\":\"API de gestion UGOP\"")
+                .contains("\"bearerAuth\"")
+                .contains("\"scheme\":\"bearer\"")
+                .contains("\"bearerFormat\":\"JWT\"");
     }
 }
 
