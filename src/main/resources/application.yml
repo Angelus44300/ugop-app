@@ -12,7 +12,11 @@ spring:
 server:
   port: 8080
 
-application:
-  security:
-    jwt:
-      expiration: 86400000
+jwt:
+  secret-key: ${JWT_SECRET_KEY:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+  expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+
+app:
+  admin:
+    initial-email: ${ADMIN_INITIAL_EMAIL:}
+    initial-password: ${ADMIN_INITIAL_PASSWORD:}

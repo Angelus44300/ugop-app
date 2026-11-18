@@ -14,11 +14,11 @@ import java.util.Map;
 @Service
 public class JwtService {
 
-    @Value("${application.security.jwt.secret-key}")
+    @Value("${jwt.secret-key}")
     private String secretKey;
 
-    @Value("${application.security.jwt.expiration:86400000}")
-    private long jwtExpiration;
+    @Value("${jwt.expiration-ms}")
+    private long jwtExpirationMs;
 
     public String generateToken(String email) {
         return generateToken(email, "EXTERNAL_USER");
@@ -27,15 +27,15 @@ public class JwtService {
     public String generateToken(String email, String role) {
         Map<String, Object> extraClaims = new HashMap<>();
         extraClaims.put("role", role);
-        return buildToken(extraClaims, email, jwtExpiration);
+        return buildToken(extraClaims, email);
     }
 
-    private String buildToken(Map<String, Object> extraClaims, String subject, long expiration) {
+    private String buildToken(Map<String, Object> extraClaims, String subject) {
         return Jwts.builder()
                 .setClaims(extraClaims)
                 .setSubject(subject)
                 .setIssuedAt(new Date(System.currentTimeMillis()))
-                .setExpiration(new Date(System.currentTimeMillis() + expiration))
+                .setExpiration(new Date(System.currentTimeMillis() + jwtExpirationMs))
                 .signWith(getSignInKey(), SignatureAlgorithm.HS256)
                 .compact();
     }

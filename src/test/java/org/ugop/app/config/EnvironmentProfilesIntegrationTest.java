@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "spring.jpa.hibernate.ddl-auto=create-drop",
                 "spring.flyway.enabled=false",
                 "JWT_SECRET_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                "JWT_EXPIRATION_MS=259200000",
                 "CORS_ALLOWED_ORIGINS=https://ugop.example",
                 "spring.ai.openai.api-key=test-api-key"
         })
