@@ -31,6 +31,7 @@ public class MemberController {
     private final MemberService memberService;
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'COLLABORATOR')")
     @Operation(summary = "Lister les adhérents", description = "Retourne la liste complète des membres.")
     public ResponseEntity<List<MemberResponse>> getAllMembers() {
         return ResponseEntity.ok(memberService.getAllMembers());

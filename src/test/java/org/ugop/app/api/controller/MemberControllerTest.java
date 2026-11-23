@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.ugop.app.api.dto.MemberResponse;
 import org.ugop.app.application.service.MemberService;
+import org.ugop.app.infrastructure.security.JwtAuthenticationFilter;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -33,6 +34,9 @@ class MemberControllerTest {
 
     @MockBean
     private MemberService memberService;
+
+    @MockBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @Test
     void listsMembersAndFindsMemberById() throws Exception {
