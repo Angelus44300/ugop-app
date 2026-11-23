@@ -33,8 +33,15 @@ public class MemberEntity {
     @Column(name = "birth_date")
     private LocalDate birthDate;
 
-    @Column(name = "membership_status", nullable = false)
-    private String membershipStatus;
+    @Column(nullable = false)
+    private boolean sejour;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "membership_status", nullable = false, length = 20)
+    private MembershipStatus membershipStatus;
+
+    @Column(name = "registration_form_path", length = 255)
+    private String registrationFormPath;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -43,7 +50,7 @@ public class MemberEntity {
     protected void onCreate() {
         this.createdAt = Instant.now();
         if (this.membershipStatus == null) {
-            this.membershipStatus = "ACTIVE";
+            this.membershipStatus = MembershipStatus.PENDING;
         }
     }
 }

@@ -1,5 +1,7 @@
 package org.ugop.app.config;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,8 +40,11 @@ abstract class StagingProfileTest {
     @Autowired
     private TestRestTemplate restTemplate;
 
+    @Autowired
+    private ObjectMapper objectMapper;
+
     @Test
-    void stagingExposesHealthAndOpenApi() {
+    void stagingExposesHealthAndOpenApi() throws Exception {
         ResponseEntity<String> health = restTemplate.getForEntity("/actuator/health", String.class);
         ResponseEntity<String> apiDocs = restTemplate.getForEntity("/v3/api-docs", String.class);
 
@@ -54,6 +59,21 @@ abstract class StagingProfileTest {
                 .contains("\"bearerAuth\"")
                 .contains("\"scheme\":\"bearer\"")
                 .contains("\"bearerFormat\":\"JWT\"");
+
+        JsonNode openApi = objectMapper.readTree(apiDocs.getBody());
+        JsonNode postMember = openApi.path("paths").path("/api/v1/members").path("post");
+        JsonNode multipartSchema = postMember.path("requestBody").path("content")
+                .path("multipart/form-data").path("schema");
+        JsonNode memberProperties = openApi.path("components").path("schemas")
+                .path("CreateMemberRequest").path("properties");
+
+        JsonNode registrationFormSchema = multipartSchema.path("properties").path("registrationForm");
+        assertThat(registrationFormSchema.path("type").asText()).isEqualTo("string");
+        assertThat(registrationFormSchema.path("format").asText()).isEqualTo("binary");
+        assertThat(multipartSchema.path("properties").has("member")).isTrue();
+        assertThat(memberProperties.has("sejour")).isTrue();
+        assertThat(memberProperties.has("familyId")).isFalse();
+        assertThat(memberProperties.has("membershipStatus")).isFalse();
     }
 }
 

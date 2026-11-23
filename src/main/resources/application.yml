@@ -8,6 +8,10 @@ spring:
   autoconfigure:
     exclude:
       - org.springframework.ai.autoconfigure.openai.OpenAiAutoConfiguration
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
 
 server:
   port: 8080
@@ -17,6 +21,8 @@ jwt:
   expiration-ms: ${JWT_EXPIRATION_MS:86400000}
 
 app:
+  storage:
+    registration-forms-directory: ${REGISTRATION_FORMS_DIRECTORY:uploads/registration-forms}
   admin:
     initial-email: ${ADMIN_INITIAL_EMAIL:}
     initial-password: ${ADMIN_INITIAL_PASSWORD:}

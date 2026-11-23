@@ -11,6 +11,8 @@ public record MemberResponse(
         String email,
         String phone,
         LocalDate birthDate,
+        boolean sejour,
         String membershipStatus,
+        String registrationFormUrl,
         Instant createdAt
 ) {}

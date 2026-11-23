@@ -44,6 +44,10 @@ class ApiDtoTest {
 
     @Test
     void memberAndPaymentRequestsEnforceTheirConstraints() {
+        CreateMemberRequest newMember = new CreateMemberRequest(
+                "Ada", "Lovelace", "ada@example.com", null, null, null);
+        assertEquals(false, newMember.sejour());
+        assertTrue(validator.validate(newMember).isEmpty());
         assertTrue(validator.validate(new MemberRequest(null, "", "", "invalid",
                 null, null, null)).size() >= 3);
         assertTrue(validator.validate(new PaymentRequest(null, BigDecimal.ZERO, "")).size() >= 3);
@@ -77,7 +81,7 @@ class ApiDtoTest {
         AuthResponse auth = new AuthResponse("jwt", "a@b.com", "Ada", "Lovelace", "ADMIN");
         DashboardStatsDTO stats = new DashboardStatsDTO(1, 0, 1, 0, 1, 2, Map.of("SPORT", 1L));
         MemberResponse member = new MemberResponse(1L, 2L, "Ada", "Lovelace", "a@b.com",
-                null, null, "ACTIVE", now);
+                null, null, false, "PENDING", null, now);
         PaymentResponse payment = new PaymentResponse(1L, 2L, new BigDecimal("10"), "CASH", now);
         PlanningStatusResponse planning = new PlanningStatusResponse(1L, "Activity", "SPORT", true,
                 "Editable", java.util.List.of());

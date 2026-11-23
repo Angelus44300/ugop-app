@@ -9,6 +9,7 @@ RUN chmod +x gradlew && ./gradlew bootJar -x test --no-daemon
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 RUN addgroup -S spring && adduser -S spring -G spring
+RUN mkdir -p /app/uploads/registration-forms && chown -R spring:spring /app/uploads
 USER spring:spring
 COPY --from=build /app/build/libs/*.jar app.jar
 EXPOSE 8080

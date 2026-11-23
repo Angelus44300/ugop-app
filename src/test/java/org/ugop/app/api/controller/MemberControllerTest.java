@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.ugop.app.api.dto.MemberResponse;
@@ -18,7 +19,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -49,15 +50,23 @@ class MemberControllerTest {
 
     @Test
     void createsAndUpdatesMember() throws Exception {
-        when(memberService.createMember(org.mockito.ArgumentMatchers.any())).thenReturn(member());
+        when(memberService.createMember(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.isNull())).thenReturn(member());
         when(memberService.updateMember(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(member());
-        String request = "{\"familyId\":2,\"firstName\":\"Ada\",\"lastName\":\"Lovelace\",\"email\":\"ada@example.com\"}";
+        String createRequest = "{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\",\"email\":\"ada@example.com\"}";
+        String updateRequest = "{\"familyId\":2,\"firstName\":\"Ada\",\"lastName\":\"Lovelace\","
+                + "\"email\":\"ada@example.com\",\"membershipStatus\":\"ACTIVE\"}";
+        MockMultipartFile memberPart = new MockMultipartFile(
+                "member", "", MediaType.APPLICATION_JSON_VALUE, createRequest.getBytes());
 
-        mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON).content(request))
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/api/v1/members").file(memberPart))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(1));
-        mockMvc.perform(put("/api/v1/members/1").contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.sejour").value(false));
+        mockMvc.perform(put("/api/v1/members/1").contentType(MediaType.APPLICATION_JSON).content(updateRequest))
                 .andExpect(status().isOk());
     }
 
@@ -70,16 +79,32 @@ class MemberControllerTest {
     }
 
     @Test
+    void validatesMember() throws Exception {
+        when(memberService.validateMember(1L)).thenReturn(new MemberResponse(
+                1L, 2L, "Ada", "Lovelace", "ada@example.com",
+                "0612345678", LocalDate.of(1990, 1, 1), false, "ACTIVE", null,
+                Instant.parse("2025-01-01T00:00:00Z")));
+
+        mockMvc.perform(patch("/api/v1/members/1/validate"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.membershipStatus").value("ACTIVE"));
+
+        verify(memberService).validateMember(1L);
+    }
+
+    @Test
     void rejectsMemberWithBlankName() throws Exception {
-        mockMvc.perform(post("/api/v1/members")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"firstName\":\" \",\"lastName\":\"Lovelace\"}"))
+        MockMultipartFile memberPart = new MockMultipartFile(
+                "member", "", MediaType.APPLICATION_JSON_VALUE,
+                "{\"firstName\":\" \",\"lastName\":\"Lovelace\"}".getBytes());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/api/v1/members").file(memberPart))
                 .andExpect(status().isBadRequest());
     }
 
     private MemberResponse member() {
         return new MemberResponse(1L, 2L, "Ada", "Lovelace", "ada@example.com",
-                "0612345678", LocalDate.of(1990, 1, 1), "ACTIVE",
+                "0612345678", LocalDate.of(1990, 1, 1), false, "PENDING", null,
                 Instant.parse("2025-01-01T00:00:00Z"));
     }
 }
