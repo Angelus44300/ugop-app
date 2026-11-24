@@ -34,7 +34,7 @@ class ApiDtoTest {
     @Test
     void authenticationAndAccountRequestsValidateRequiredFields() {
         assertTrue(validator.validate(new LoginRequest("invalid", "")).size() >= 2);
-        assertTrue(validator.validate(new CreateCollaboratorRequest("", "", "")).size() >= 3);
+        assertTrue(validator.validate(new CreateCollaboratorRequest("", "", "", "")).size() >= 4);
         assertTrue(validator.validate(new ForgotPasswordRequest("invalid")).size() >= 1);
         assertTrue(validator.validate(new RegisterRequest("bad", "weak", "", "", "123")).size() >= 5);
         assertTrue(validator.validate(new SetPasswordRequest("", "weak")).size() >= 2);

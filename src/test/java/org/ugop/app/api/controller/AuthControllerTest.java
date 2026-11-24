@@ -22,9 +22,23 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
+import static org.mockito.Mockito.never;
+
+import org.springframework.context.annotation.Import;
+import org.ugop.app.infrastructure.security.SecurityConfig;
+import org.ugop.app.infrastructure.security.JwtAuthenticationFilter;
+
+import org.ugop.app.infrastructure.persistence.UserRepository;
+import org.ugop.app.infrastructure.security.JwtService;
+import org.ugop.app.infrastructure.persistence.UserEntity;
+
+import java.util.Optional;
 
 @WebMvcTest(AuthController.class)
-@AutoConfigureMockMvc(addFilters = false)
+@AutoConfigureMockMvc
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class})
 class AuthControllerTest {
 
     @Autowired
@@ -32,6 +46,12 @@ class AuthControllerTest {
 
     @MockBean
     private AuthService authService;
+
+    @MockBean
+    private UserRepository userRepository;
+
+    @MockBean
+    private JwtService jwtService;
 
     @Test
     void loginReturnsToken() throws Exception {
@@ -53,12 +73,96 @@ class AuthControllerTest {
 
     @Test
     void collaboratorCanBeCreated() throws Exception {
+
+        // Création d'un administrateur fictif activé
+        UserEntity admin = UserEntity.builder()
+                .email("admin@example.com")
+                .password("password")
+                .firstName("Ada")
+                .lastName("Lovelace")
+                .phone("0612345678")
+                .role(Role.ADMIN)
+                .enabled(true)
+                .build();
+
+        // Simulation de l'extraction de l'email depuis le JWT
+        when(jwtService.extractUsername("test-token"))
+                .thenReturn("admin@example.com");
+
+        // Simulation de la recherche de l'administrateur en base
+        when(userRepository.findByEmail("admin@example.com"))
+                .thenReturn(Optional.of(admin));
+
         mockMvc.perform(post("/api/v1/auth/collaborators")
+                        .with(csrf())
+                        .header("Authorization", "Bearer test-token")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"staff@example.com\",\"firstName\":\"Ada\",\"lastName\":\"Lovelace\"}"))
+                        .content("{\"email\":\"staff@example.com\","
+                                + "\"firstName\":\"Ada\","
+                                + "\"lastName\":\"Lovelace\","
+                                + "\"phone\":\"0612345678\"}"))
+                .andDo(print())
                 .andExpect(status().isCreated());
 
-        verify(authService).createCollaborator(org.mockito.ArgumentMatchers.any());
+        verify(authService).createCollaborator(
+                org.mockito.ArgumentMatchers.any()
+        );
+    }
+
+    @Test
+    void collaboratorCannotCreateAnotherCollaborator() throws Exception {
+
+        // Création d'un collaborateur fictif activé
+        UserEntity collaborator = UserEntity.builder()
+                .email("staff@example.com")
+                .password("password")
+                .firstName("Ada")
+                .lastName("Lovelace")
+                .phone("0612345678")
+                .role(Role.COLLABORATOR)
+                .enabled(true)
+                .build();
+
+        // Simulation de l'extraction de l'email depuis le JWT
+        when(jwtService.extractUsername("collaborator-token"))
+                .thenReturn("staff@example.com");
+
+        // Simulation de la recherche du collaborateur en base
+        when(userRepository.findByEmail("staff@example.com"))
+                .thenReturn(Optional.of(collaborator));
+
+        // Un collaborateur connecté tente de créer un autre compte
+        mockMvc.perform(post("/api/v1/auth/collaborators")
+                        .header("Authorization", "Bearer collaborator-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"other@example.com\","
+                                + "\"firstName\":\"Grace\","
+                                + "\"lastName\":\"Hopper\","
+                                + "\"phone\":\"0612345678\"}"))
+                .andExpect(status().isForbidden());
+
+        // Le service ne doit jamais être appelé
+        verify(authService, never()).createCollaborator(
+                org.mockito.ArgumentMatchers.any()
+        );
+    }
+
+    @Test
+    void unauthenticatedUserCannotCreateCollaborator() throws Exception {
+
+        mockMvc.perform(post("/api/v1/auth/collaborators")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"other@example.com\","
+                                + "\"firstName\":\"Grace\","
+                                + "\"lastName\":\"Hopper\","
+                                + "\"phone\":\"0612345678\"}"))
+                .andDo(print())
+                .andExpect(status().isForbidden());
+
+        // Le service ne doit jamais être appelé
+        verify(authService, never()).createCollaborator(
+                org.mockito.ArgumentMatchers.any()
+        );
     }
 
     @Test
@@ -83,16 +187,39 @@ class AuthControllerTest {
 
     @Test
     void administratorsCanFilterUsersAndToggleStatus() throws Exception {
+        // Création d'un administrateur fictif activé
+        UserEntity admin = UserEntity.builder()
+                .email("admin@example.com")
+                .password("password")
+                .firstName("Ada")
+                .lastName("Lovelace")
+                .phone("0612345678")
+                .role(Role.ADMIN)
+                .enabled(true)
+                .build();
+
+        // Simulation de l'extraction de l'email depuis le JWT
+        when(jwtService.extractUsername("test-token"))
+                .thenReturn("admin@example.com");
+
+        // Simulation de la recherche de l'administrateur en base
+        when(userRepository.findByEmail("admin@example.com"))
+                .thenReturn(Optional.of(admin));
+
         when(authService.getAllUsers(Role.ADMIN, true))
                 .thenReturn(List.of(new UserResponse(1L, "admin@example.com", "Ada", "Lovelace",
                         "ADMIN", true, Instant.parse("2025-01-01T00:00:00Z"))));
 
         mockMvc.perform(get("/api/v1/auth/users")
-                        .param("role", "ADMIN")
-                        .param("enabled", "true"))
+                .header("Authorization", "Bearer test-token")
+                .param("role", "ADMIN")
+                .param("enabled", "true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].email").value("admin@example.com"));
-        mockMvc.perform(patch("/api/v1/auth/users/1/status").param("enabled", "false"))
+
+        mockMvc.perform(patch("/api/v1/auth/users/1/status")
+                .header("Authorization", "Bearer test-token")
+                .param("enabled", "false"))
                 .andExpect(status().isOk());
 
         verify(authService).toggleUserStatus(1L, false);

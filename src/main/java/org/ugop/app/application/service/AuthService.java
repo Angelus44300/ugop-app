@@ -107,13 +107,13 @@ public class AuthService {
                 .password(passwordEncoder.encode(UUID.randomUUID().toString()))
                 .firstName(request.firstName())
                 .lastName(request.lastName())
+                .phone(request.phone())
                 .role(Role.COLLABORATOR)
                 .enabled(false) // Inactif jusqu'à la définition du mot de passe par le collaborateur
                 .activationToken(token)
                 .activationTokenExpiry(Instant.now().plus(24, ChronoUnit.HOURS))
                 .lastPasswordResetDate(Instant.now())
                 .build();
-
         userRepository.save(collaborator);
         System.out.println("Lien d'activation Collaborateur envoyé à " + request.email() + " : http://localhost:8080/api/v1/auth/set-password?token=" + token);
     }
