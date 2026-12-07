@@ -26,3 +26,8 @@ app:
   admin:
     initial-email: ${ADMIN_INITIAL_EMAIL:}
     initial-password: ${ADMIN_INITIAL_PASSWORD:}
+
+logging:
+  level:
+    org.ugop.app: DEBUG
+    org.springframework.security: DEBUG
