@@ -1,44 +1,44 @@
-databases:
-  - name: ugop-staging-db
-    databaseName: ugop_staging_db
-    user: ugop_staging_user
-    plan: free
+﻿databases:
+- name: ugop-staging-db
+databaseName: ugop_staging_db
+user: ugop_staging_user
+plan: free
 
 services:
-  - type: web
-    name: ugop-staging
-    runtime: docker
-    dockerfilePath: ./Dockerfile
-    branch: develop
-    plan: free
-    autoDeploy: true
-    healthCheckPath: /actuator/health
-    envVars:
-      - key: SPRING_PROFILES_ACTIVE
-        value: staging
-      - key: SPRING_DATASOURCE_URL
-        value: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}
-      - key: DB_HOST
-        fromDatabase:
-          name: ugop-staging-db
-          property: host
-      - key: DB_PORT
-        fromDatabase:
-          name: ugop-staging-db
-          property: port
-      - key: DB_NAME
-        fromDatabase:
-          name: ugop-staging-db
-          property: database
-      - key: SPRING_DATASOURCE_USERNAME
-        fromDatabase:
-          name: ugop-staging-db
-          property: user
-      - key: SPRING_DATASOURCE_PASSWORD
-        fromDatabase:
-          name: ugop-staging-db
-          property: password
-      - key: JWT_SECRET_KEY
-        generateValue: true
-      - key: CORS_ALLOWED_ORIGINS
-        value: "*"
+- type: web
+name: ugop-staging
+runtime: docker
+dockerfilePath: ./Dockerfile
+branch: develop
+plan: free
+autoDeploy: true
+healthCheckPath: /actuator/health
+envVars:
+  - key: SPRING_PROFILES_ACTIVE
+    value: staging
+  - key: SPRING_DATASOURCE_URL
+    value: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}
+  - key: DB_HOST
+    fromDatabase:
+      name: ugop-staging-db
+      property: host
+  - key: DB_PORT
+    fromDatabase:
+      name: ugop-staging-db
+      property: port
+  - key: DB_NAME
+    fromDatabase:
+      name: ugop-staging-db
+      property: database
+  - key: SPRING_DATASOURCE_USERNAME
+    fromDatabase:
+      name: ugop-staging-db
+      property: user
+  - key: SPRING_DATASOURCE_PASSWORD
+    fromDatabase:
+      name: ugop-staging-db
+      property: password
+  - key: JWT_SECRET_KEY
+    generateValue: true
+  - key: CORS_ALLOWED_ORIGINS
+    value: "*"
