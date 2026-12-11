@@ -10,7 +10,6 @@ name: ugop-staging
 runtime: docker
 dockerfilePath: ./Dockerfile
 branch: develop
-plan: free
 autoDeploy: true
 healthCheckPath: /actuator/health
 envVars:
