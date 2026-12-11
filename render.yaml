@@ -1,18 +1,18 @@
 ﻿databases:
-- name: ugop-staging-db
-databaseName: ugop_staging_db
-user: ugop_staging_user
-plan: free
+  - name: ugop-staging-db
+    databaseName: ugop_staging_db
+    user: ugop_staging_user
+    plan: free
 
 services:
-- type: web
-name: ugop-staging
-runtime: docker
-dockerfilePath: ./Dockerfile
-branch: develop
-autoDeploy: true
-healthCheckPath: /actuator/health
-envVars:
+  - type: web
+    name: ugop-staging
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    branch: develop
+    autoDeploy: true
+    healthCheckPath: /actuator/health
+    envVars:
   - key: SPRING_PROFILES_ACTIVE
     value: staging
   - key: SPRING_DATASOURCE_URL
