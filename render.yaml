@@ -9,7 +9,7 @@ services:
     name: ugop-staging
     runtime: docker
     dockerfilePath: ./Dockerfile
-    branch: dev
+    branch: develop
     plan: free
     autoDeploy: true
     healthCheckPath: /actuator/health
